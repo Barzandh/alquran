@@ -32,9 +32,10 @@ def init(geo_state, loc_mode='live'):
   /* geolocation with a permission state */
   const st = '%s';
   if (navigator.permissions) { const q = navigator.permissions.query.bind(navigator.permissions); navigator.permissions.query = d => d && d.name === 'geolocation' ? Promise.resolve({ state: st }) : q(d); }
-  navigator.geolocation.getCurrentPosition = (ok) => { __calls.geo++; setTimeout(() => ok({ coords: { latitude: 35.65, longitude: 44.06 } }), 10); };
-  navigator.geolocation.watchPosition = () => { __calls.watch++; return 1; };
-  navigator.geolocation.clearWatch = () => {};
+  window.__coords = { latitude: 35.65, longitude: 44.06 };
+  navigator.geolocation.getCurrentPosition = (ok, err, options) => { __calls.geo++; __calls.age = options.maximumAge; const coords = __coords; setTimeout(() => ok({ coords }), 10); };
+  navigator.geolocation.watchPosition = ok => { __calls.watch++; window.__fix = ok; return 1; };
+  navigator.geolocation.clearWatch = () => { __calls.cleared = true; };
 })();""" % (loc_mode, geo_state)
 
 with sync_playwright() as p:
@@ -50,10 +51,30 @@ with sync_playwright() as p:
     print('Location')
     c, pg, errs = page('prompt')
     calls = pg.evaluate('__calls')
-    check(calls['geo'] == 0 and calls['watch'] == 0, f"permission forgotten → no automatic location request at launch (geo {calls['geo']}, watch {calls['watch']})")
-    pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); pg.wait_for_timeout(400)
-    check(pg.evaluate('__calls.geo') == 0, 'coming back to the app doesn\'t ask either')
-    check(any('paused' in (x.get('msg') or '') for x in pg.evaluate("LS.get('log', [])")), 'the pause is logged for diagnostics')
+    check(calls['geo'] == 1 and calls['watch'] == 1 and calls['age'] == 0, 'live choice requests a fresh fix even if iOS reports prompt')
+    pg.evaluate("""() => {
+      window.__visible = state => {
+        Object.defineProperty(document, 'visibilityState', {configurable:true, value:state});
+        document.dispatchEvent(new Event('visibilitychange'));
+      };
+      window.__old = __fix;
+      __visible('hidden');
+      window.__coords = {latitude:36.19,longitude:44.01};
+    }""")
+    check(pg.evaluate('__calls.cleared && __calls.geo === 1'), 'watch stops while hidden')
+    pg.evaluate("__visible('visible'); window.dispatchEvent(new Event('pageshow'))")
+    pg.wait_for_function("S.loc.fid === 77359",timeout=5000)
+    pg.evaluate("__old({coords:{latitude:35.65,longitude:44.06}})")
+    check(pg.evaluate("S.loc.fid === 77359 && __calls.geo === 2 && __calls.watch === 2"), 'rapid resume refreshes Erbil once and ignores stale fixes')
+    pg.evaluate("__fix({coords:{latitude:35.6748,longitude:44.0707}})")
+    check(pg.evaluate("S.loc.fid === 900002 && LS.get('settings',{}).loc.fid === 900002"), 'watch updates and saves new city')
+    pg.evaluate("applyLoc('f:77359'); __fix({coords:{latitude:35.65,longitude:44.06}}); __visible('hidden'); __visible('visible')")
+    pg.wait_for_timeout(200)
+    check(pg.evaluate("S.loc.fid === 77359 && __calls.geo === 2 && S.locMode === 'off'"), 'manual choice wins and stops tracking')
+    check(not errs, 'no errors during live updates: ' + str(errs))
+    c.close()
+    c, pg, errs = page('denied')
+    check(pg.evaluate('__calls.geo === 0 && __calls.watch === 0'), 'denied permission respected')
     c.close()
     c, pg, errs = page('granted')
     calls = pg.evaluate('__calls')

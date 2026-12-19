@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AlQuran">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<script>window.__PWA__=1;window.__BUILD__="20261219.114300";</script>
+<script>window.__PWA__=1;window.__BUILD__="20261219.132500";</script>
 <meta name="theme-color" content="#0b3527">
 <title>AlQuran — Quran, Prayer & Azkar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -3453,7 +3453,11 @@ function applyGeo(lat, lng, onlyIfMoved) {
   const off = nearestOfficial(lat, lng, 30), nc = off ? null : nearestCountryCity(lat, lng, 80), L = S.loc;
   if (onlyIfMoved && L) {
     const ncName = nc ? PT_COUNTRIES.find(C => C[0] === nc[0])[6][nc[1]][0] : '';
-    const same = off ? L.fid === off[0] : nc ? (!L.fid && L.cc === nc[0] && L.name.replace(' (nearest)', '') === ncName) : (!L.fid && !L.cc && distKm(lat, lng, L.lat, L.lng) < 2);
+    const same = off
+      ? L.fid === off[0] && L.name.endsWith(' (nearest)') === (distKm(lat, lng, off[3], off[4]) > 3)
+      : distKm(lat, lng, L.lat, L.lng) < .5 && (nc
+        ? !L.fid && L.cc === nc[0] && L.name === ncName + (nc[2] > 3 ? ' (nearest)' : '')
+        : !L.fid && !L.cc && L.tz === devTZ());
     if (same) return false;
   }
   if (off) { setOfficial(off, distKm(lat, lng, off[3], off[4]) > 3); toast('Using the official timetable of ' + off[1]); }
@@ -3461,15 +3465,28 @@ function applyGeo(lat, lng, onlyIfMoved) {
   else { S.loc = { name: nearestCity(lat, lng) || `My location (${lat.toFixed(2)}, ${lng.toFixed(2)})`, lat, lng, tz: devTZ() }; save(); toast('Location set'); }
   return true;
 }
-const GEO = { at: 0, busy: false, warned: false, watch: null, seen: 0 };
+// Each foreground visit owns one request and, in live mode, one watch.
+// A late fix must never replace a manually selected city or a newer visit.
+const GEO = { session: 0, watch: null, retry: null, visible: false, warned: false };
+function stopLocation() {
+  ++GEO.session;
+  if (GEO.watch != null) navigator.geolocation.clearWatch(GEO.watch);
+  GEO.watch = null;
+  clearTimeout(GEO.retry);
+  GEO.retry = null;
+}
+function locationError(err) {
+  const denied = err.code === 1;
+  LOG('location', denied ? 'Permission denied' : 'Location temporarily unavailable');
+  if (!GEO.warned) {
+    GEO.warned = true;
+    toast(denied ? 'Location isn’t allowed here — please choose your city from the list' : 'Could not get location — choose a city instead');
+  }
+}
 function useMyLocation(after, fail) {
   if (!navigator.geolocation) { toast('Location is not available in this browser'); fail && fail(); return; }
   toast('Finding your location…');
-  navigator.geolocation.getCurrentPosition(p => {
-    GEO.at = Date.now(); GEO.paused = false; LOG('permission', 'Location: granted');
-    applyGeo(p.coords.latitude, p.coords.longitude); after && after();
-    locWatch();   /* "always" mode can follow again now that the user allowed it */
-  }, err => { LOG('permission', 'Location: ' + (err.code === 1 ? 'denied' : 'error ' + err.message)); toast(err.code === 1 ? 'Location isn’t allowed here — please choose your city from the list' : 'Could not get location — choose a city instead'); fail && fail(); }, { enableHighAccuracy: true, timeout: 12000 });
+  refreshLocation(true, after, fail);
 }
 /* "Use my location" asks how: once, every time the app opens, always (follows you while the app is open), or not at all
    (S.locMode: 'once' | 'always' = while using the app | 'live' = always | 'off') */
@@ -3479,59 +3496,79 @@ function locChoice(after, fail) {
     <div class="locopts">${opt('once', 'pin', 'Use once', 'Only this time.')}${opt('always', 'repeat', 'While using the app', 'Finds your location each time you open AlQuran.')}${opt('live', 'qibla', 'Always use my location', 'Follows you the whole time AlQuran is open, and each time you come back to it.')}${opt('off', 'x', 'Don’t use my location', 'Keep the city you chose.')}</div>`, box => {
     box.addEventListener('click', e => {
       const b = e.target.closest('[data-lm]'); if (!b) return;
-      const k = b.dataset.lm; S.locMode = k; save(); closeModal(); locWatch();
+      const k = b.dataset.lm; stopLocation(); S.locMode = k; save(); closeModal();
       if (k !== 'off') { useMyLocation(after, fail); return; }
       if (S.loc) { toast('Keep the city you chose.'); after && after(); } else openLocSheet(after);
     });
   });
 }
-/* "While using the app": a quiet update when AlQuran opens or comes back to the front; the screen changes only if the place did */
-/* "Always use my location": keeps watching while AlQuran is on screen (stops when it goes to the background, to save battery) */
 function locMoved(lat, lng) {
   if (!applyGeo(lat, lng, true)) return;
-  LOG('location', 'Updated: ' + S.loc.name);
+  LOG('location', 'Prayer location updated');
+  pushSoon(100);
   try { remTick(); } catch (e) {}
   if (['home', 'prayer', 'qibla', 'board'].includes(curView) && RENDER[curView]) { const r = RENDER[curView](); if (r && r.catch) r.catch(() => {}); }
 }
-function locWatch() {
-  const want = S.locMode === 'live' && document.visibilityState === 'visible' && !!navigator.geolocation;
-  if (!want) { if (GEO.watch != null) { try { navigator.geolocation.clearWatch(GEO.watch); } catch (e) {} GEO.watch = null; } if (GEO.timer) { clearTimeout(GEO.timer); GEO.timer = null; } return; }
-  if (GEO.watch != null) return;
-  loadPT().then(geoGranted).then(ok => {
-    if (!ok || GEO.watch != null || S.locMode !== 'live') return;
-    const run = () => { GEO.timer = null; GEO.seen = GEO.at = Date.now(); if (GEO.last && S.locMode === 'live') locMoved(GEO.last[0], GEO.last[1]); };
-    GEO.watch = navigator.geolocation.watchPosition(p => {
-      GEO.last = [p.coords.latitude, p.coords.longitude];   /* at most one check every 20 seconds; the newest position is never dropped */
-      const wait = 20000 - (Date.now() - (GEO.seen || 0));
-      if (wait <= 0) run(); else if (!GEO.timer) GEO.timer = setTimeout(run, wait);
-    }, err => { if (err.code === 1 && !GEO.warned) { GEO.warned = true; toast('Location isn’t allowed here — please choose your city from the list'); } },
-    { enableHighAccuracy: false, maximumAge: 6e4, timeout: 30000 });
-  }).catch(() => {});
+function refreshLocation(manual = false, after, fail) {
+  stopLocation();
+  const id = GEO.session, mode = S.locMode, geo = navigator.geolocation;
+  const current = () => id === GEO.session && S.locMode === mode && document.visibilityState === 'visible';
+  if (!geo || !current() || (!manual && mode !== 'live' && mode !== 'always')) return;
+  GEO.warned = false;
+  const ready = loadPT().catch(() => null);
+  const options = { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
+  function follow() {
+    if (!current() || mode !== 'live' || GEO.watch != null) return;
+    GEO.watch = geo.watchPosition(p => {
+      if (!current()) return;
+      GEO.warned = false;
+      locMoved(p.coords.latitude, p.coords.longitude);
+    }, err => {
+      if (!current()) return;
+      if (err.code === 1) { stopLocation(); locationError(err); }
+    }, { enableHighAccuracy: false, maximumAge: 0, timeout: 30000 });
+  }
+  function request(retry) {
+    if (!current()) return;
+    geo.getCurrentPosition(async p => {
+      await ready;
+      if (!current()) return;
+      const { latitude, longitude } = p.coords;
+      if (manual) {
+        applyGeo(latitude, longitude);
+        if (after) after();
+      } else locMoved(latitude, longitude);
+      follow();
+    }, err => {
+      if (!current()) return;
+      if (err.code !== 1 && !retry && !manual) {
+        GEO.retry = setTimeout(() => request(true), 5000);
+        return;
+      }
+      locationError(err);
+      if (fail) fail();
+      if (err.code !== 1) ready.then(follow);
+    }, { ...options, enableHighAccuracy: !retry });
+  }
+  // A saved live choice explicitly opts in to asking the OS again if needed.
+  // WebKit can report "prompt" or omit the Permissions API entirely.
+  if (manual) { request(false); return; }
+  async function check() {
+    let state = 'unknown';
+    try { state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) {}
+    if (!current()) return;
+    if (state === 'denied') { locationError({ code: 1 }); return; }
+    if (mode !== 'live' && state !== 'granted' && (state !== 'unknown' || IS_IOS)) return;
+    request(false);
+  }
+  check();
 }
-/* iPhone forgets a web app's location permission after a while. Asking again by itself would pop the system question
-   on every launch, so automatic updates run only while permission is still granted; otherwise the saved city stays
-   until the user taps "Use my location". */
-async function geoGranted() {
-  try { if (navigator.permissions && navigator.permissions.query) return (await navigator.permissions.query({ name: 'geolocation' })).state === 'granted'; } catch (e) {}
-  return !IS_IOS;
-}
-async function autoLocate() {
-  locWatch();
-  if ((S.locMode !== 'always' && S.locMode !== 'live') || GEO.busy || !navigator.geolocation || Date.now() - GEO.at < (S.locMode === 'live' ? 3e4 : 5 * 6e4)) return;
-  if (!(await geoGranted())) { if (!GEO.paused) { GEO.paused = true; LOG('location', 'Automatic update paused: the phone needs a tap on “Use my location” to share it again'); } return; }
-  GEO.paused = false;
-  GEO.busy = true;
-  try { await loadPT(); } catch (e) { GEO.busy = false; return; }
-  navigator.geolocation.getCurrentPosition(p => {
-    GEO.busy = false; GEO.at = Date.now();
-    if (!applyGeo(p.coords.latitude, p.coords.longitude, true)) return;
-    LOG('location', 'Updated: ' + S.loc.name);
-    try { remTick(); } catch (e) {}
-    if (['home', 'prayer', 'qibla', 'board'].includes(curView) && RENDER[curView]) { const r = RENDER[curView](); if (r && r.catch) r.catch(() => {}); }
-  }, err => {
-    GEO.busy = false; GEO.at = Date.now(); LOG('location', 'Automatic update: ' + (err.code === 1 ? 'denied' : 'error ' + err.message));
-    if (err.code === 1 && !GEO.warned) { GEO.warned = true; toast('Location isn’t allowed here — please choose your city from the list'); }
-  }, { enableHighAccuracy: false, maximumAge: 2 * 6e4, timeout: 15000 });
+function syncLocationVisibility(event) {
+  const visible = event?.type !== 'pagehide' && document.visibilityState === 'visible';
+  if (visible === GEO.visible) return;
+  GEO.visible = visible;
+  if (visible) refreshLocation();
+  else stopLocation();
 }
 function locCard(after) {
   const L = S.loc;
@@ -3559,7 +3596,7 @@ function locEntries() {
 }
 function applyLoc(v) {
   const [t, a, b] = v.split(':');
-  if (S.locMode === 'always' || S.locMode === 'live') { S.locMode = 'off'; locWatch(); }
+  stopLocation(); S.locMode = 'off';
   if (t === 'k') { setCountryCity(a, +b); toast('Official method set'); }
   else if (t === 'f') setOfficial(OPT.data.byId[+a]);
   else { const c = CITIES[+a]; S.loc = { name: c[0], lat: c[1], lng: c[2], tz: c[3] }; save(); }
@@ -3594,7 +3631,7 @@ function closeLocSheet() { const o = document.getElementById('locSheet'); if (o)
 function bindLoc(root, after) {
   root._locAfter = after;   // handlers are attached once per view; re-renders only update the callback
   const f0 = $('#manLoc', root);
-  if (f0) f0.onsubmit = e => { e.preventDefault(); const fd = new FormData(f0); const tz = (fd.get('tz') || '').trim(); try { new Intl.DateTimeFormat('en', { timeZone: tz || undefined }); } catch (er) { toast('Unknown time zone'); return; } if (S.locMode === 'always') S.locMode = 'off'; S.loc = { name: fd.get('name') || 'Custom location', lat: +fd.get('lat'), lng: +fd.get('lng'), tz: tz || devTZ() }; save(); root._locAfter(); };
+  if (f0) f0.onsubmit = e => { e.preventDefault(); const fd = new FormData(f0); const tz = (fd.get('tz') || '').trim(); try { new Intl.DateTimeFormat('en', { timeZone: tz || undefined }); } catch (er) { toast('Unknown time zone'); return; } stopLocation(); S.locMode = 'off'; S.loc = { name: fd.get('name') || 'Custom location', lat: +fd.get('lat'), lng: +fd.get('lng'), tz: tz || devTZ() }; save(); root._locAfter(); };
   if (root._locBound) return; root._locBound = true;
   root.addEventListener('click', e => { const b = e.target.closest('[data-loc]'); if (!b) return; if (b.dataset.loc === 'open') { openLocSheet(() => root._locAfter()); return; } if (b.dataset.loc === 'gps') locChoice(() => root._locAfter()); if (b.dataset.loc === 'manual') { const f = $('#manLoc', root); f.style.display = f.style.display === 'none' ? 'flex' : 'none'; } });
 }
@@ -4306,8 +4343,10 @@ function init() {
   window.addEventListener('popstate', () => route());
   route();
   deviceInit();
-  autoLocate();
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoLocate(); else locWatch(); });
+  syncLocationVisibility();
+  document.addEventListener('visibilitychange', syncLocationVisibility);
+  window.addEventListener('pagehide', syncLocationVisibility);
+  window.addEventListener('pageshow', syncLocationVisibility);
   loadPT().then(() => { migrateLoc(); if (curView === 'prayer' || curView === 'qibla') route(curView); if (curView === 'home') tickHome(); }).catch(() => {});
   setInterval(() => { if (curView === 'home') tickHome(); if (curView === 'prayer') tickPrayer(); if (curView === 'board') tickBoard(); }, 1000);
 }
