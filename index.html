@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AlQuran">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<script>window.__PWA__=1;window.__BUILD__="20261122.084121";</script>
+<script>window.__PWA__=1;window.__BUILD__="20261219.114300";</script>
 <meta name="theme-color" content="#0b3527">
 <title>AlQuran — Quran, Prayer & Azkar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1019,6 +1019,59 @@ select.langsel{min-width:200px;max-width:100%;font:600 16px/1.2 var(--ui);paddin
   if (document.body) show(); else document.addEventListener('DOMContentLoaded', show);
 })();
 </script>
+<style>
+/* Reading mode applies only while a Quran range is open. Keep the window
+   as the scroll container for recitation, bookmarks, pinch and auto-scroll. */
+@media screen {
+  body.q-reading { --side:0px; --read-paper:#fff; background:var(--read-paper) }
+  [data-theme=dark] body.q-reading { --read-paper:#12162a }
+  [data-theme=sepia] body.q-reading { --read-paper:var(--paper) }
+  body.q-reading .side,body.q-reading.qh-on .topbar,body.q-reading #bottom,
+  body.q-reading #qHead,body.q-reading #v-quran .qbar,body.q-reading .mhint,
+  body.q-reading .mushaf::before,body.q-reading #qBody .shead,
+  body.q-reading #qBody .pbreak,body.q-reading #asBar { display:none!important }
+  body.q-reading main { margin:0!important; padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(var(--plh,0px) + 80px + env(safe-area-inset-bottom)) env(safe-area-inset-left) }
+  body.q-reading #v-quran { max-width:none; animation:none }
+  body.q-reading #qBody { padding:12px var(--read-edge,14px); overflow-anchor:none }
+  body.q-reading #v-quran .mushaf { margin:0 auto; padding:0; border:0; box-shadow:none; background:var(--read-paper); max-width:none }
+  body.q-reading .pbreak + .mtext { margin-top:.5em }
+  body.q-reading .mushaf .bism { border:0; border-radius:0; background:none; padding:0 }
+  body.q-reading .mushaf .ma:not(.cur):not(.sel):hover { background:transparent }
+  body.q-reading .mushaf .ma.cur { background:var(--mq-hl) }
+  body.q-reading #qBody .ayah { padding-inline:0; border:none; box-shadow:none; background:transparent; grid-template-columns:minmax(0,1fr) }
+  body.q-reading #qBody .ayah.cur { background:var(--hl) }
+  body.q-reading .ayah .gut { grid-row:auto; flex-direction:row; order:2 }
+  body.q-reading .ayah .trs { grid-column:1 }
+  body.q-reading .sheet .sin { padding-bottom:calc(14px + env(safe-area-inset-bottom)) }
+  body.q-reading #player { bottom:calc(6px + env(safe-area-inset-bottom)); left:max(8px,env(safe-area-inset-left)); right:max(8px,env(safe-area-inset-right)) }
+  body.q-reading #asFab { bottom:calc(var(--plh,0px) + 10px + env(safe-area-inset-bottom)); left:50%; padding:0 18px; height:44px; font-size:15px; font-weight:600; box-shadow:0 3px 10px #15275433; background:#28448f; color:#fff }
+  body.q-reading #asFab svg { width:18px; height:18px }
+  body.q-reading main::after { content:''; position:fixed; inset:auto 0 0; height:calc(var(--plh,0px) + 64px + env(safe-area-inset-bottom)); background:var(--read-paper); z-index:35; pointer-events:none }
+  body.q-reading .navpn { flex-wrap:wrap }
+  body.q-reading .navpn .btn { white-space:normal; max-width:100% }
+  #readPanel { display:grid; gap:16px }
+  #readPanel header,#readPanel .ra { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px }
+  #readPanel header strong { font-size:19px }
+  #readPanel .fields { display:grid; gap:12px }
+  #readPanel label { display:grid; grid-template-columns:1fr auto; gap:3px; align-items:center; font-weight:600; font-size:14px }
+  #readPanel output,#readPanel small { color:var(--ink2); font-variant-numeric:tabular-nums }
+  #readPanel input { grid-column:1/-1; margin:0; width:100%; height:28px; accent-color:#3959b1 }
+  #readPanel .ra button { flex:1 1 auto; min-height:42px; white-space:normal }
+  #readPanel .actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px }
+  #readPanel .actions button { padding-inline:6px; white-space:normal; height:auto; min-height:42px }
+  #modal:has(#readPanel) { padding:12px max(12px,env(safe-area-inset-right)) 12px max(12px,env(safe-area-inset-left)) }
+  #modal .box:has(#readPanel) { max-height:calc(100dvh - 32px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overscroll-behavior:contain; padding:18px }
+  @media (min-width:540px) {
+    #readPanel .fields { grid-template-columns:1fr 1fr; column-gap:24px }
+    #readPanel .actions { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  }
+  @media (max-height:500px) {
+    #readPanel,#readPanel .fields { row-gap:6px }
+    #modal .box:has(#readPanel) { padding:12px }
+    body.q-reading #qBody { padding-block:6px }
+  }
+}
+</style>
 </head>
 <body>
 <aside class="side">
@@ -1804,6 +1857,11 @@ function buildQbar() {
 function readerZoom(d) {
   const lim = (lo, hi, v) => Math.max(lo, Math.min(hi, v));
   const an = typeof pzAnchorOf === 'function' ? pzAnchorOf(innerWidth / 2, innerHeight * 0.45) : null;
+  if (QRead.active) {
+    QRead.change('qsize', lim(18,72,QRead.values.qsize + d * 3));
+    if (an) pzRestore(an,1);
+    return;
+  }
   S.qsize = lim(18, 72, S.qsize + d * 3); S.tsize = lim(12, 30, S.tsize + d);
   S.lsize = lim(14, 40, (S.lsize || 20) + d * 2); S.tafSize = lim(14, 40, (S.tafSize || 21) + d * 2);
   applyLook(); save();
@@ -1996,6 +2054,10 @@ RENDER.quran = async () => {
   };
   body.innerHTML = kh + readingHTML() + (kh ? kh.replace('khbanner', 'khbanner" style="margin-top:14px') : '') + prevNext();
   bindReading(); syncQbar(); qhDraw(true);
+  if (QRead.active && !LS.get('readHint',false)) {
+    LS.set('readHint',true);
+    toast(S.lang === 'ar' ? 'اضغط على النص للإعدادات أو على رقم الآية للترجمة' : 'Tap text for settings or an ayah number for translation');
+  }
   if (A.i >= 0 && A.on) { const it = A.item; const k = it && R.items.findIndex(x => x.s === it.s && x.n === it.n); A.i = k >= 0 ? k : -1; if (k >= 0) markCur(k, false); }
   resolve();
   scrollTarget();
@@ -2017,7 +2079,14 @@ function bindReading() {
     if (e.target.closest('[data-khdone]')) { khMarkDone(R.range.kh, true); R.rendered = null; RENDER.quran(); toast('Wird marked as done — بارك الله فيك'); return; }
     const tm = e.target.closest('[data-tafmore]'); if (tm) { const box = tm.closest('.tr'); box.classList.remove('clamp'); tm.remove(); return; }
     const wd = e.target.closest('.ayah .w[data-w]'); if (wd) { wordPop(+wd.closest('.ayah').dataset.i, +wd.dataset.w); return; }
-    const ma = e.target.closest('.ma'); if (ma) { const i = +ma.dataset.i; if (SH.i === i && $('#sheet').classList.contains('on')) closeSheet(); else openSheet(i); return; }
+    const ma = e.target.closest('.ma');
+    if (QRead.active && !e.target.closest('button, a, input, select, .amark, .trs, [data-act]')) {
+      if (window.getSelection()?.toString()) return;
+      if ($('#sheet').classList.contains('on')) { closeSheet(); return; }
+      const verse = ma || e.target.closest('.ayah');
+      QRead.panel(verse ? +verse.dataset.i : R.visible); return;
+    }
+    if (ma) { const i = +ma.dataset.i; if (SH.i === i && $('#sheet').classList.contains('on')) closeSheet(); else openSheet(i); return; }
     const btn = e.target.closest('[data-act]'); if (!btn) return;
     const i = +btn.closest('.ayah').dataset.i, it = R.items[i];
     if (btn.dataset.act === 'play') { if (A.i === i && A.on && !A.el.paused) pauseAudio(); else playAt(i); }
@@ -2371,6 +2440,7 @@ function openDrawer() {
   $('#dTheme').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.theme = b.dataset.t; save(); applyLook(); $$('#dTheme button').forEach(x => x.classList.toggle('on', x === b)); };
   d.oninput = e => {
     const k = e.target.dataset.k;
+    if (QRead.active && (k === 'qsize' || k === 'lineH')) { QRead.change(k, +e.target.value); return; }
     if (k === 'lineH' || k === 'pageW' || k === 'dim') {
       S[k] = +e.target.value; const v = $({ lineH: '#lineHV', pageW: '#pageWV', dim: '#dimV' }[k]);
       if (v) v.textContent = k === 'lineH' ? S.lineH.toFixed(2) : k === 'pageW' ? (S.pageW ? S.pageW + 'px' : 'full') : S.dim + '%';
@@ -6562,6 +6632,7 @@ function qhDraw(force) {
   const el = $('#qHead'); if (!el) return;
   const on = curView === 'quran' && !!R.range, shown = on && S.showHead !== false;
   document.body.classList.toggle('qh-on', on); document.body.classList.toggle('no-head', on && !shown);
+  QRead.sync(on);
   el.hidden = !shown; wakeSync(); if (!shown) return;
   const c = qhCur(), j = JUZ[gIndex(c.s, c.n)], pg = PAGE[gIndex(c.s, c.n)], playing = A.on && !A.el.paused;
   const small = S.cartouche === 'page' ? 'صفحة ' + toAr(pg) : 'الجزء ' + JUZ_AR[j - 1];
@@ -6681,6 +6752,152 @@ function qgoMic(btn) {
   } catch (e) { btn.classList.remove('on'); }
 }
 
+/* Full-page Quran reading. Orientation comes from the viewport, including
+   split-screen windows. Settings belong to this reader, not the Latin page. */
+const QRead = (() => {
+  const orientation = () => innerWidth > innerHeight ? 'landscape' : 'portrait';
+  let mode = orientation(), active = false, menus = false, anchor = null, frame = 0, width = innerWidth;
+  const fields = [
+    ['qsize', 'Arabic size', 'حجم الخط', 18, 72, 1, 'px'],
+    ['lineH', 'Line spacing', 'تباعد الأسطر', 1.8, 3.2, .05, '×'],
+    ['edge', 'Side margins', 'الهوامش الجانبية', 6, 48, 2, 'px'],
+    ['speed', 'Scroll speed', 'سرعة التمرير', 4, 62, 2, 'px/s']
+  ];
+  const label = (en, ar) => S.lang === 'ar' ? ar : L(en);
+  const defaults = () => ({ qsize: S.qsize, lineH: S.lineH || 2, edge: Math.min(innerWidth,innerHeight) >= 600 ? 24 : 14, speed: 18 });
+  function read() {
+    const result = defaults(), saved = S.readerLayouts?.[mode];
+    for (const [k,,,lo,hi] of fields) {
+      if (Number.isFinite(saved?.[k])) result[k] = Math.min(hi, Math.max(lo, saved[k]));
+    }
+    return result;
+  }
+  let values = read();
+  function apply() {
+    const css = $('#qBody').style;
+    css.setProperty('--qsize', values.qsize + 'px');
+    css.setProperty('--qlh', values.lineH);
+    css.setProperty('--read-edge', values.edge + 'px');
+    const panel = $('#readPanel');
+    if (panel) {
+      $('#readMode').textContent = mode === 'portrait' ? label('Portrait','عمودي') : label('Landscape','أفقي');
+      for (const [k,,,,,,unit] of fields) {
+        $('#read-' + k).value = values[k];
+        $('#out-' + k).textContent = values[k] + ' ' + unit;
+      }
+    }
+    if ($('#drawer.on')) {
+      for (const [k, id] of [['qsize','#qsV'], ['lineH','#lineHV']]) {
+        const input = $('#drawer [data-k="' + k + '"]');
+        if (input) { input.value = values[k]; $(id).textContent = values[k]; }
+      }
+    }
+  }
+  function change(k, n) {
+    if (k) values[k] = n;
+    else values = defaults();
+    S.readerLayouts = { ...S.readerLayouts, [mode]: { ...values } };
+    apply(); save();
+  }
+  // Save the verse under the reading line before reflow. A fractional offset
+  // also keeps one's place inside a verse longer than the viewport.
+  function remember() {
+    if (!active || frame || innerWidth !== width || orientation() !== mode) return;
+    anchor = null;
+    if (scrollY < 3) return;
+    const y = innerHeight * .34;
+    const el = document.elementsFromPoint(innerWidth / 2, y).find(n => n.matches('#qBody .ma,#qBody .ayah')) ||
+      $('#qBody [data-i="' + R.visible + '"]');
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    if (r.height && r.bottom > 0 && r.top < innerHeight) anchor = { el, fraction: (y - r.top) / r.height };
+  }
+  function restore() {
+    const a = anchor;
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(() => {
+      frame = 0;
+      if (!active || !a || !a.el.isConnected) return;
+      const r = a.el.getBoundingClientRect();
+      window.scrollBy(0, r.top + r.height * a.fraction - innerHeight * .34);
+    });
+  }
+  function sync(on) {
+    if (active === on) return;
+    active = on; menus = false; anchor = null;
+    document.body.classList.toggle('q-reading', on);
+    if (on) {
+      mode = orientation(); width = innerWidth; values = read(); apply();
+      $('#qBody').tabIndex = 0;
+    } else {
+      if ($('#readPanel')) closeModal();
+      $('#qBody').removeAttribute('tabindex');
+      for (const prop of ['--qsize','--qlh','--read-edge']) $('#qBody').style.removeProperty(prop);
+    }
+    measureChrome();
+  }
+  window.addEventListener('scroll', remember, { passive:true });
+  window.addEventListener('resize', () => {
+    if (!active || (width === innerWidth && mode === orientation())) return;
+    width = innerWidth; mode = orientation(); values = read(); apply(); restore();
+  });
+  function panel(i) {
+    if (AS.open || AS.on) asClose();
+    closeSheet(); remember();
+    const button = (action,en,ar,cls='') => '<button class="btn ' + cls + '" data-reader="' + action + '">' + esc(label(en,ar)) + '</button>';
+    const reciting = A.on && !A.el.paused;
+    const sliders = fields.map(([k,en,ar,lo,hi,step]) =>
+      '<label for="read-' + k + '">' + esc(label(en,ar)) + '<output dir="ltr" id="out-' + k + '"></output>' +
+      '<input id="read-' + k + '" type="range" data-read-field="' + k + '" min="' + lo + '" max="' + hi + '" step="' + step + '"></label>').join('');
+    openModal(`<div id="readPanel" role="dialog" aria-labelledby="readTitle">
+      <header><strong id="readTitle">${esc(label('Reading settings','إعدادات القراءة'))}</strong><small id="readMode"></small></header>
+      <div class="fields">${sliders}</div>
+      <div class="actions">
+        ${i >= 0 && S.view === 'mushaf' ? button('verse','Translation','الترجمة') : ''}
+        ${reciting ? button('audio','Pause recitation','إيقاف التلاوة') : button('audio','Recitation','التلاوة')}
+        ${button('go','Go to','انتقال')}${button('index','Surah index','فهرس السور')}
+        ${button('settings','Settings','الإعدادات')}
+        ${menus ? button('menus','Hide menus','إخفاء القوائم') : button('menus','Show menus','إظهار القوائم')}
+      </div>
+      <div class="ra">${button('reset','Reset this view','إعادة ضبط العرض')}${button('done','Done','تم','pri')}</div>
+    </div>`, box => {
+      apply();
+      box.oninput = e => {
+        const k = e.target.dataset.readField;
+        if (!k) return;
+        change(k, +e.target.value);
+        if (k !== 'speed') restore();
+      };
+      box.onclick = e => {
+        const action = e.target.closest('[data-reader]')?.dataset.reader;
+        if (!action) return;
+        if (action === 'reset') { change(); restore(); return; }
+        closeModal();
+        if (action === 'menus') {
+          menus = !menus; document.body.classList.toggle('q-reading', !menus); asClose();
+          measureChrome(); restore();
+        }
+        if (action === 'index') { quranHome(); window.scrollTo(0,0); }
+        if (action === 'go') qgoOpen();
+        if (action === 'settings') { openDrawer(); apply(); }
+        if (action === 'verse') openSheet(i);
+        if (action === 'audio') {
+          if (reciting) pauseAudio();
+          else if (i >= 0 && (!A.on || i !== A.i)) playAt(i);
+          else togglePlay();
+        }
+        if (action === 'done') $('#qBody').focus({ preventScroll:true });
+      };
+      $('[data-reader="done"]',box).focus({preventScroll:true});
+    });
+  }
+  $('#qBody').addEventListener('keydown', e => {
+    if (active && e.target === $('#qBody') && e.key === 'Enter') panel(R.visible);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#readPanel')) closeModal(); });
+  return { sync, panel, change, get active(){ return active; }, get values(){ return values; } };
+})();
+
 init();
 
 /* =====================================================================
@@ -6724,7 +6941,7 @@ function pzBadge(size) {
   if (size == null) { b.classList.remove('on'); return; }
   b.innerHTML = `<span class="ar" style="font-size:20px">بِسۡمِ</span> <b>${size}</b>`; b.classList.add('on');
 }
-function pzCur(kind) { return kind === 'quran' ? S.qsize : kind === 'sheet' ? (S.tafSize || 21) : S.azkarSize; }
+function pzCur(kind) { return kind === 'quran' ? (QRead.active ? QRead.values.qsize : S.qsize) : kind === 'sheet' ? (S.tafSize || 21) : S.azkarSize; }
 function pzApply(kind, size, anchor, s) {
   const [lo, hi] = PZ_LIM[kind], n = Math.round(Math.max(lo, Math.min(hi, size)));
   if (kind === 'sheet') {
@@ -6733,6 +6950,7 @@ function pzApply(kind, size, anchor, s) {
     requestAnimationFrame(() => { sc.scrollTop = f * sc.scrollHeight; }); const v = $('#tfV'); if (v) v.textContent = S.tafSize; return;
   }
   if (kind === 'quran') {
+    if (QRead.active) { QRead.change('qsize',n); pzRestore(anchor,s); return; }
     const ratio = n / S.qsize; S.qsize = n; S.tsize = Math.round(Math.max(12, Math.min(30, S.tsize * ratio))); S.lsize = Math.round(Math.max(14, Math.min(40, (S.lsize || 20) * ratio))); S.tafSize = Math.round(Math.max(14, Math.min(40, (S.tafSize || 21) * ratio))); applyLook();
   } else { S.azkarSize = n; drawAzList(); }
   save(); pzRestore(anchor, s);
@@ -6790,9 +7008,16 @@ const AS_LIM = [3, 120];
 const asMin = () => Math.max(AS_LIM[0], Math.min(AS_LIM[1], Math.round(S.scrollMin || 24)));
 function asDraw() {
   const b = $('#asBar'); if (!b) return;
-  const show = AS.open && curView === 'quran' && !!R.range;
+  const compact = document.body.classList.contains('q-reading');
+  const show = !compact && AS.open && curView === 'quran' && !!R.range;
   b.classList.toggle('on', show);
-  const fab = $('#asFab'); if (fab) fab.classList.toggle('on', !AS.open && curView === 'quran' && !!R.range);
+  const fab = $('#asFab');
+  if (fab) {
+    fab.classList.toggle('on', !show && curView === 'quran' && !!R.range);
+    const title = L(AS.on ? 'Pause auto-scroll' : 'Start auto-scroll');
+    fab.title = title; fab.setAttribute('aria-label',title);
+    fab.innerHTML = icon(AS.on ? 'pause' : 'play') + '<span>' + esc(L(AS.on ? 'Pause' : 'Auto-scroll')) + '</span>';
+  }
   const q = $('#qAuto'); if (q) q.classList.toggle('on', AS.open);
   if (!show) { measureChrome(); return; }
   const m = asMin();
@@ -6810,6 +7035,7 @@ async function asTotal() {
 }
 /* pixels per second so that one juz of text (1/30 of the Quran's letters) takes N minutes */
 function asRate() {
+  if (document.body.classList.contains('q-reading')) return QRead.values.speed;
   const now = performance.now();
   if (AS.rate && now - AS.rateAt < 1000) return AS.rate;
   AS.rateAt = now;
@@ -6825,7 +7051,7 @@ function asMax() { return Math.max(0, document.documentElement.scrollHeight - wi
 function asTick(t) {
   if (!AS.on) return;
   const dt = AS.last ? Math.min(0.1, (t - AS.last) / 1000) : 0; AS.last = t;
-  const sheetOn = $('#sheet') && $('#sheet').classList.contains('on');
+  const sheetOn = !!$('#sheet.on,#modal.on,#qGo.on,#drawer.on') || document.hidden;
   if (!AS.hold && !AS.adv && !sheetOn && curView === 'quran' && R.range) {
     const y = window.scrollY;
     if (Math.abs(y - AS.set) > 3) AS.pos = y;            // the reader moved the page — carry on from there
@@ -6838,13 +7064,14 @@ function asTick(t) {
 }
 async function asPlay() {
   if (!R.range) { toast('Open a surah first'); return; }
-  await asTotal();
+  if (!document.body.classList.contains('q-reading')) await asTotal();
+  if (!R.range || curView !== 'quran') return;
   AS.on = true; window.AS_ON = true; AS.last = 0; AS.pos = window.scrollY; AS.set = AS.pos; AS.rateAt = 0;
   cancelAnimationFrame(AS.raf); AS.raf = requestAnimationFrame(asTick);
   if (asMax() - window.scrollY < 2) asEnd();
   asDraw(); applyWake();
 }
-function asPause() { AS.on = false; window.AS_ON = false; cancelAnimationFrame(AS.raf); asDraw(); applyWake(); }
+function asPause() { AS.hold = false; clearTimeout(AS.rt); AS.on = false; window.AS_ON = false; cancelAnimationFrame(AS.raf); asDraw(); applyWake(); }
 function asOpen() { if (!R.range) { toast('Open a surah first'); return; } AS.open = true; asDraw(); }
 function asClose() { asPause(); AS.open = false; asDraw(); }
 function asNext() {
@@ -6871,15 +7098,20 @@ function asRelease() {
   const chk = () => { if (Math.abs(window.scrollY - y) > 0.5) { y = window.scrollY; AS.rt = setTimeout(chk, 140); } else { AS.pos = window.scrollY; AS.set = AS.pos; AS.last = 0; AS.hold = false; } };
   AS.rt = setTimeout(chk, 160);
 }
-document.addEventListener('touchstart', e => { if (AS.on && !e.target.closest('#asBar,#player,#bottom,#sheet,.drawer')) { AS.hold = true; clearTimeout(AS.rt); } }, { passive: true });
+document.addEventListener('touchstart', e => { if (AS.on && !e.target.closest('#asFab,#asBar,#player,#bottom,#sheet,.drawer')) { AS.hold = true; clearTimeout(AS.rt); } }, { passive: true });
 document.addEventListener('touchend', e => { if (AS.on && AS.hold && !e.touches.length) asRelease(); }, { passive: true });
 document.addEventListener('touchcancel', e => { if (AS.on && AS.hold && !e.touches.length) asRelease(); }, { passive: true });
 window.addEventListener('wheel', () => { if (AS.on) { AS.hold = true; asRelease(); } }, { passive: true });
-document.addEventListener('keydown', e => { if (AS.open && curView === 'quran' && e.code === 'Space' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); AS.on ? asPause() : asPlay(); } });
+document.addEventListener('keydown', e => { if ((AS.open || AS.on) && curView === 'quran' && e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(document.activeElement.tagName)) { e.preventDefault(); AS.on ? asPause() : asPlay(); } });
 (function asBind() {
   const b = $('#asBar'), q = $('#qAuto'); if (!b || !q) return;
   q.onclick = () => { if (AS.open) asClose(); else { asOpen(); asPlay(); } };
-  const fab = $('#asFab'); if (fab) fab.onclick = () => { asOpen(); asPlay(); };   /* one tap: bar appears and the page starts moving */
+  const fab = $('#asFab');
+  fab.onclick = () => {
+    if (AS.on) { asClose(); return; }
+    if (!document.body.classList.contains('q-reading')) asOpen();
+    asPlay();
+  };
   b.addEventListener('click', e => { const t = e.target.closest('[data-as]'); if (!t) return; const a = t.dataset.as; if (a === 'close') asClose(); else if (a === 'play') AS.on ? asPause() : asPlay(); });
   /* + / − : tap for one step, hold to keep changing */
   const stop = () => { clearTimeout(AS.rep); clearInterval(AS.rep); $$('#asBar .asseg button').forEach(x => x.classList.remove('dn')); };
@@ -6891,7 +7123,7 @@ document.addEventListener('keydown', e => { if (AS.open && curView === 'quran' &
   ['pointerup', 'pointercancel', 'pointerleave'].forEach(ev => b.addEventListener(ev, stop));
 })();
 /* leaving the reader stops the glide; coming back shows the bar again (paused) */
-{ const _route = route; route = function () { const r = _route.apply(this, arguments); if (curView !== 'quran' && AS.on) asPause(); asDraw(); return r; }; }
+{ const _route = route; route = function () { const r = _route.apply(this, arguments); if (!QRead.active && (AS.on || AS.open)) asClose(); asDraw(); return r; }; }
 window.addEventListener('popstate', () => setTimeout(() => { if (curView !== 'quran' && AS.on) asPause(); asDraw(); }, 30));
 asDraw();
 
