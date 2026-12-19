@@ -1,0 +1,24 @@
+name: iPhone build
+on:
+  push:
+    branches: [iphone-travel]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check prayer engine and bundled scripts
+        run: |
+          python3 ios/bundle.py "$RUNNER_TEMP/Reader"
+          node ios/test-plan.js "$RUNNER_TEMP/Reader/Prayer.js"
+          python3 ios/validate.py "$RUNNER_TEMP/Reader"
+      - name: Build unsigned iPhone simulator app
+        run: |
+          xcodebuild -project ios/AlQuran.xcodeproj -scheme AlQuran -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO build
+          test -s "$RUNNER_TEMP/ios/Build/Products/Debug-iphonesimulator/AlQuran.app/Reader/index.html"
