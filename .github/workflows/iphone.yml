@@ -22,3 +22,5 @@ jobs:
         run: |
           xcodebuild -project ios/AlQuran.xcodeproj -scheme AlQuran -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath "$RUNNER_TEMP/ios" CODE_SIGNING_ALLOWED=NO build
           test -s "$RUNNER_TEMP/ios/Build/Products/Debug-iphonesimulator/AlQuran.app/Reader/index.html"
+      - name: Check the reader and native timetable in an iPhone simulator
+        run: bash ios/simulator.sh "$RUNNER_TEMP/ios/Build/Products/Debug-iphonesimulator/AlQuran.app"

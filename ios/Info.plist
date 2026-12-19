@@ -8,6 +8,7 @@
 <key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleIcons</key><dict><key>CFBundlePrimaryIcon</key><dict><key>CFBundleIconFiles</key><array><string>AppIcon60</string></array></dict></dict>
 <key>UILaunchScreen</key><dict/>
 <key>NSLocationWhenInUseUsageDescription</key><string>Use your location to find local prayer times and the direction of the Qibla.</string>
 <key>NSLocationAlwaysAndWhenInUseUsageDescription</key><string>Update prayer times and local reminders when you travel to another area, even while AlQuran is closed.</string>

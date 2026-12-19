@@ -30,6 +30,14 @@ window.iosNotice = msg => {
   iosPending=null;
 };
 window.iosStatus = text => {
+  window.travelStatus = text;
   const el = document.getElementById('iosTravel');
   if (el) el.textContent=text;
+};
+
+window.iosRestore = loc => {
+  if (S.locMode !== 'live') return;
+  S.loc = loc;
+  LS.set('settings', S);
+  if (['home','prayer','board','qibla'].includes(curView)) RENDER[curView]();
 };

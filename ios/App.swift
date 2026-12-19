@@ -52,6 +52,7 @@ final class App: UIResponder, UIApplicationDelegate, CLLocationManagerDelegate {
     func active(_ on: Bool) {
         foreground = on
         monitor()
+        if on && !config.isEmpty { persist() }
         if on && (mode == "always" || mode == "live") { locate(manual: false) }
     }
 
@@ -59,17 +60,22 @@ final class App: UIResponder, UIApplicationDelegate, CLLocationManagerDelegate {
         // JS null is not a property-list value. Keep the last timetable when
         // the reader first reconnects after a background location delivery.
         var next = value.filter { !($0.value is NSNull) }
-        if mode == "live" && next["locMode"] as? String == "live" && reader?.firstConfig == true {
-            next["loc"] = config["loc"] ?? next["loc"]
+        if mode == "live" && next["locMode"] as? String == "live" && reader?.firstConfig == true,
+           let loc = config["loc"] as? Object {
+            next["loc"] = loc
+            reader?.call("iosRestore", [loc])
         }
         reader?.firstConfig = false
-        if mode != next["locMode"] as? String { wantsFix = false }
+        if mode != (next["locMode"] as? String) { wantsFix = false }
         let changed = !NSDictionary(dictionary: config).isEqual(to: next)
         config = next
         if changed {
             monitor()
             persist()
+        } else if reader?.hasRefilled == false {
+            persist()
         }
+        reader?.hasRefilled = true
     }
 
     func locate(manual: Bool) {
@@ -172,8 +178,11 @@ final class Planner {
                     content.body = event["body"] as? String ?? "AlQuran"
                     if event["silent"] as? Bool != true { content.sound = .default }
                     let utc = TimeZone(secondsFromGMT:0)!
-                    var parts = Calendar(identifier:.gregorian).dateComponents(in:utc,from:when)
-                    parts.nanosecond = nil
+                    var calendar = Calendar(identifier:.gregorian)
+                    calendar.timeZone = utc
+                    var parts = calendar.dateComponents([.year,.month,.day,.hour,.minute,.second],from:when)
+                    parts.timeZone = utc
+                    parts.calendar = calendar
                     let trigger = UNCalendarNotificationTrigger(dateMatching:parts,repeats:false)
                     let request = UNNotificationRequest(identifier:"prayer-\(count)",content:content,trigger:trigger)
                     count += 1
@@ -210,6 +219,7 @@ final class Scene: UIResponder, UIWindowSceneDelegate {
 
 final class Reader: UIViewController, WKNavigationDelegate {
     var firstConfig = true
+    var hasRefilled = false
     private var web: WKWebView!
     override func loadView() {
         let config = WKWebViewConfiguration()
@@ -227,6 +237,43 @@ final class Reader: UIViewController, WKNavigationDelegate {
               let params = String(data:data,encoding:.utf8) else { return }
         web.evaluateJavaScript("window.\(name)?.(...\(params))",completionHandler:nil)
     }
+    #if DEBUG && targetEnvironment(simulator)
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard ProcessInfo.processInfo.arguments.contains("-ReaderSmokeTest") else { return }
+        let result = FileManager.default.urls(for:.documentDirectory,in:.userDomainMask)[0].appendingPathComponent("check.txt")
+        func finish(_ s: String) { try? s.write(to:result,atomically:true,encoding:.utf8) }
+        let testJS = """
+          await loadPT();
+          const verses = await loadEdition(ARABIC);
+          if (!verses[0] || !LS.ok || !OPT.data.byId[77359]) throw Error('offline content or local storage unavailable');
+          S.locMode='once';
+          await window.iosFix(36.19,44.01,'once');
+          if (S.loc.fid !== 77359) throw Error('Erbil not selected');
+          await window.iosFix(35.6748,44.0707,'once');
+          if (S.loc.fid !== 900002) throw Error('Dibis not selected');
+          return 'ok';
+          """
+        webView.callAsyncJavaScript(testJS,arguments:[:],in:nil,in:.page) { result in
+            switch result {
+            case .failure(let error): finish("FAIL WebKit \(error as NSError)")
+            case .success:
+                DispatchQueue.main.asyncAfter(deadline:.now()+0.5) {
+                    guard let config = UserDefaults.standard.dictionary(forKey:"prayerConfig"),
+                          let loc = config["loc"] as? Object, loc["fid"] as? Int == 900002 else {
+                        finish("FAIL native settings bridge"); return
+                    }
+                    var sample = config
+                    sample["alerts"] = [["anchor":"fajr","title":"Fajr"]]
+                    guard let plan = Planner().update(sample,fix:["lat":36.19,"lng":44.01]),
+                          let city = plan["loc"] as? Object, city["fid"] as? Int == 77359 else {
+                        finish("FAIL JavaScriptCore timetable"); return
+                    }
+                    finish("PASS offline Quran, location bridge, Erbil and Dibis timetables")
+                }
+            }
+        }
+    }
+    #endif
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
         firstConfig = true
         webView.reload()

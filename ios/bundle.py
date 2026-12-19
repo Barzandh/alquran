@@ -58,9 +58,10 @@ patch("const save = () => { LS.set('settings', S); pushSoon(); };",
       "const save = () => { LS.set('settings', S); sendSettings(); };")
 patch('})); pushSoon(800); };','})); sendSettings(); };')
 patch('  syncLocationVisibility();','  sendSettings();\n  syncLocationVisibility();')
-html = html.replace('Follows you the whole time AlQuran is open, and each time you come back to it.',
-      'Allow iPhone to update prayer times after significant moves, even in the background.')
-html = html.replace('Always follows your location while the app is open','<span id=iosTravel>Automatic location</span>')
+patch("opt('live', 'qibla', 'Always use my location', 'Follows you the whole time AlQuran is open, and each time you come back to it.')",
+      "opt('live', 'qibla', 'Always use my location', 'Allow iPhone to update prayer times after significant moves, even in the background.')")
+patch("'<div class=\"locauto\">Always follows your location while the app is open</div>'",
+      '''`<div id="iosTravel" class="locauto">${esc(window.travelStatus || 'Automatic location')}</div><button class="btn sm" onclick="iosPost('settings')">iPhone settings</button>`''')
 patch('function pushInit() {','function pushInit() { return;')
 patch('function updCard() {','function updCard() { return \'<div class="card">AlQuran · iPhone</div>\';')
 patch('function pushCard() {','function pushCard() { return "";')
@@ -78,3 +79,8 @@ patch('window.__PWA__=1','window.__PWA__=0')
 for folder in ['data','fonts','icons']:
     shutil.copytree(root/folder,out/folder,dirs_exist_ok=True)
 shutil.copy2(root/'manifest.webmanifest',out)
+if sys.platform == "darwin" and out.parent.suffix == ".app":
+    import subprocess
+    icon = root/'icons/apple-touch-icon.png'
+    shutil.copyfile(icon,out.parent/'AppIcon60@3x.png')
+    subprocess.run(['/usr/bin/sips','-z','120','120',str(icon),'--out',str(out.parent/'AppIcon60@2x.png')],check=True)
