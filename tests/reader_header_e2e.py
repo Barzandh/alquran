@@ -22,6 +22,52 @@ with sync_playwright() as p:
     pg.goto(URL + '#home'); pg.wait_for_timeout(1200)
     check(pg.evaluate("document.querySelector('#qHead').hidden"), 'header hidden outside the reader')
     pg.evaluate("openSurah(67)"); pg.wait_for_timeout(2000)
+    # The reading page starts free of navigation. Exercise the controls before
+    # showing the original header to test its cartouche, wheels and playback.
+    def tap_text():
+        pg.locator('#m-67-1').evaluate("el => el.click()")
+        pg.wait_for_selector('#readPanel')
+    def change(field, value):
+        pg.locator('#read-' + field).fill(str(value))
+    def turn(width, height):
+        pg.set_viewport_size({'width': width, 'height': height})
+        pg.wait_for_timeout(350)
+    check(pg.evaluate("""['#qHead','.qbar','.topbar','#bottom','.side'].every(
+        s => getComputedStyle(document.querySelector(s)).display === 'none') &&
+        getComputedStyle(document.querySelector('.mushaf'), '::before').display === 'none'"""),
+        'reading hides top, side and bottom controls and the frame')
+    check(pg.is_visible('#asFab') and not pg.is_visible('#asBar'), 'one compact auto-scroll button')
+    pg.click('#asFab')
+    pg.wait_for_function('AS.on && scrollY > 1', timeout=5000)
+    pg.click('#asFab')
+    check(pg.evaluate('!AS.on') and not pg.is_visible('#asBar'), 'start / pause stays compact')
+    pg.evaluate('window.scrollTo(0,0)')
+    tap_text()
+    for field, value in [('qsize',40), ('lineH',2.25), ('edge',22), ('speed',30)]:
+        change(field, value)
+    check(pg.evaluate("""getComputedStyle(document.querySelector('.mtext')).lineHeight === '90px' &&
+        getComputedStyle(document.querySelector('#qBody')).paddingLeft === '22px'"""), 'portrait settings apply')
+    pg.click('[data-reader=done]')
+    pg.evaluate("document.querySelector('#m-67-14').scrollIntoView({block:'center'})")
+    pg.wait_for_timeout(400)
+    turn(844,390)
+    check(pg.evaluate("""(() => {const r=document.querySelector('#m-67-14').getBoundingClientRect();
+        return r.top < innerHeight && r.bottom > 0})()"""), 'rotation retains reading position')
+    check(pg.evaluate("document.documentElement.scrollWidth") <= 844, 'landscape has no horizontal overflow')
+    tap_text()
+    check(pg.input_value('#read-speed') == '18', 'landscape has separate preferences')
+    change('speed', 42)
+    turn(390,844)
+    check(pg.input_value('#read-speed') == '30' and pg.input_value('#read-qsize') == '40', 'portrait settings restored')
+    pg.click('[data-reader=reset]')
+    check(pg.input_value('#read-speed') == '18', 'reset current orientation')
+    turn(844,390)
+    check(pg.input_value('#read-speed') == '42', 'reset leaves the other orientation unchanged')
+    turn(390,844)
+    pg.click('[data-reader=menus]')
+    pg.evaluate('window.scrollTo(0,0)')
+    pg.wait_for_timeout(450)
+    check(pg.is_visible('#bottom') and pg.is_visible('#qHead'), 'menus can be restored on demand')
     t = pg.evaluate("document.querySelector('#qHead').innerText")
     check('سورة الملك' in t and 'التاسع والعشرون' in t, 'cartouche shows juz 29 · Surat al-Mulk')
     pos = pg.evaluate("[document.querySelector('#qhPlay').getBoundingClientRect().left, document.querySelector('#qhSet').getBoundingClientRect().left]")
@@ -46,7 +92,7 @@ with sync_playwright() as p:
     pg.go_back(); pg.wait_for_timeout(300)
     check(not pg.evaluate("document.querySelector('#qGo').classList.contains('on')") and pg.evaluate("curView") == 'quran', 'phone back button closes the panel only')
     pg.evaluate("openSurah(67)"); pg.wait_for_timeout(1500)
-    pg.click('.ma[data-i="4"]'); pg.wait_for_timeout(500)
+    pg.click('.ma[data-i="4"] .amark'); pg.wait_for_timeout(500)
     check(pg.evaluate("document.querySelector('#sheet').classList.contains('on')") and not pg.evaluate("document.querySelector('#sheet [data-sh=play]')"), 'ayah sheet has no separate play button')
     pg.evaluate("window.__pl=[]; playAt=i=>{__pl.push(i)}; 0")  # trailing 0: evaluate would call a returned function
     pg.click('#qhPlay'); pg.wait_for_timeout(200)

@@ -26,6 +26,10 @@ with sync_playwright() as p:
     pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL + '#home'); pg.wait_for_timeout(1200)
     pg.evaluate("openSurah(67)"); pg.wait_for_timeout(1800)
+    # Test the optional toolbar and header settings with menus visible.
+    pg.locator('#m-67-1').evaluate("el => el.click()")
+    pg.click('[data-reader=menus]')
+    check(pg.is_visible('#qHead'), 'can reveal the header before adjusting it')
     def set_(k, v):
         pg.evaluate(SET, [k, v]); pg.wait_for_timeout(150)
     pg.evaluate("openDrawer()"); pg.wait_for_timeout(300)
