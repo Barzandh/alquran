@@ -86,6 +86,7 @@ for folder in ['data','fonts','icons']:
 shutil.copy2(root/'manifest.webmanifest',out)
 if sys.platform == "darwin" and out.parent.suffix == ".app":
     import subprocess
+    shutil.copyfile(root/'ios/PrivacyInfo.xcprivacy',out.parent/'PrivacyInfo.xcprivacy')
     icon = root/'icons/apple-touch-icon.png'
     shutil.copyfile(icon,out.parent/'AppIcon60@3x.png')
     subprocess.run(['/usr/bin/sips','-z','120','120',str(icon),'--out',str(out.parent/'AppIcon60@2x.png')],check=True)

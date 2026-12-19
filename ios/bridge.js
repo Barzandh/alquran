@@ -35,8 +35,11 @@ window.iosStatus = text => {
   if (el) el.textContent=text;
 };
 
-window.iosRestore = loc => {
+window.iosRestore = (loc, prefs = {}) => {
   if (S.locMode !== 'live') return;
+  const fields = ['method','asr','highLat','ptOfficial'];
+  if (JSON.stringify(loc) === JSON.stringify(S.loc) && fields.every(k=>prefs[k]===S[k])) return;
+  for(const k of fields) if (k in prefs) S[k]=prefs[k];
   S.loc = loc;
   LS.set('settings', S);
   if (['home','prayer','board','qibla'].includes(curView)) RENDER[curView]();

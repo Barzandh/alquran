@@ -24,3 +24,21 @@ jobs:
           test -s "$RUNNER_TEMP/ios/Build/Products/Debug-iphonesimulator/AlQuran.app/Reader/index.html"
       - name: Check the reader and native timetable in an iPhone simulator
         run: bash ios/simulator.sh "$RUNNER_TEMP/ios/Build/Products/Debug-iphonesimulator/AlQuran.app"
+  iphone:
+    runs-on: macos-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and validate the unsigned iPhone archive
+        run: bash ios/device.sh "$RUNNER_TEMP/device"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AlQuran-iPhone-unsigned
+          path: |
+            ${{ runner.temp }}/device/AlQuran-unsigned.xcarchive.zip
+            ${{ runner.temp }}/device/SHA256.txt
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30

@@ -52,7 +52,14 @@ final class App: UIResponder, UIApplicationDelegate, CLLocationManagerDelegate {
     func active(_ on: Bool) {
         foreground = on
         monitor()
-        if on && !config.isEmpty { persist() }
+        // A travel update can arrive while WebKit is suspended. Apply the
+        // saved timetable immediately, even if a fresh fix is slow to arrive.
+        if on && !config.isEmpty {
+            if mode == "live", let loc = config["loc"] as? Object {
+                reader?.call("iosRestore", [loc, config])
+            }
+            persist()
+        }
         if on && (mode == "always" || mode == "live") { locate(manual: false) }
     }
 
@@ -62,8 +69,10 @@ final class App: UIResponder, UIApplicationDelegate, CLLocationManagerDelegate {
         var next = value.filter { !($0.value is NSNull) }
         if mode == "live" && next["locMode"] as? String == "live" && reader?.firstConfig == true,
            let loc = config["loc"] as? Object {
-            next["loc"] = loc
-            reader?.call("iosRestore", [loc])
+            for field in ["loc", "method", "asr", "highLat", "ptOfficial"] {
+                if let saved = config[field] { next[field] = saved }
+            }
+            reader?.call("iosRestore", [loc, config])
         }
         reader?.firstConfig = false
         if mode != (next["locMode"] as? String) { wantsFix = false }
@@ -251,6 +260,11 @@ final class Reader: UIViewController, WKNavigationDelegate {
           if (S.loc.fid !== 77359) throw Error('Erbil not selected');
           await window.iosFix(35.6748,44.0707,'once');
           if (S.loc.fid !== 900002) throw Error('Dibis not selected');
+          S.locMode='live';
+          window.iosRestore({fid:77359,lat:36.19,lng:44.01,tz:'Asia/Baghdad',name:'Erbil'});
+          if (LS.get('settings',{}).loc.fid !== 77359) throw Error('Background city not restored');
+          S.locMode='once';
+          await window.iosFix(35.6748,44.0707,'once');
           return 'ok';
           """
         webView.callAsyncJavaScript(testJS,arguments:[:],in:nil,in:.page) { result in
@@ -268,7 +282,7 @@ final class Reader: UIViewController, WKNavigationDelegate {
                           let city = plan["loc"] as? Object, city["fid"] as? Int == 77359 else {
                         finish("FAIL JavaScriptCore timetable"); return
                     }
-                    finish("PASS offline Quran, location bridge, Erbil and Dibis timetables")
+                    finish("PASS offline Quran, location bridge, background city restore, Erbil and Dibis timetables")
                 }
             }
         }
