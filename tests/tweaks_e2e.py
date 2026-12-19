@@ -128,6 +128,45 @@ with sync_playwright() as p:
     pg.click('#v-prayer [data-loc=refresh]')
     pg.wait_for_function("S.loc.fid===77359")
     check('Location checked' in pg.inner_text('#v-prayer [data-geo-status]') and pg.evaluate("S.locMode==='always'"),'one-tap refresh checks Erbil and preserves consent')
+    # A different source must survive reload and supply the same times to
+    # the app, the full-year export and local / push reminder schedules.
+    check(pg.input_value('#ptSource')=='default','new timetable is opt-in')
+    pg.select_option('#ptSource','kdev')
+    check(pg.evaluate("""kdActive() && S.locMode==='always' && S.adj.fajr===2 &&
+        Object.keys(OPT.data.kdev.sheets).length===214 &&
+        dayTimes(2026,12,19).fajr.toISOString()==='2026-12-19T02:58:00.000Z'"""),
+        'import covers all sheets and respects existing offsets')
+    pg.evaluate("applyLoc('f:77398'); S.adj.fajr=0; save(); RENDER.prayer()")
+    pg.reload()
+    pg.wait_for_selector('[data-pm=year]')
+    check(pg.evaluate("""kdActive() && S.loc.fid===77398 &&
+        dayTimes(2026,1,1).maghrib.toISOString()==='2026-01-01T14:00:00.000Z' &&
+        +remOccur({anchor:'maghrib'},2026,1,1)===+dayTimes(2026,1,1).maghrib"""),
+        'persisted Kalar timetable drives reminders')
+    pg.evaluate("pMonth=[2028,4]; RENDER.prayer()")
+    check(pg.locator('table.month sup').count()==1,'estimated sunrise marked in monthly view')
+    with pg.expect_download() as item:
+        pg.click('[data-pm=year]')
+    import csv
+    with item.value.path().open(encoding='utf-8-sig') as file:
+        csv_rows=list(csv.DictReader(file))
+    check(len(csv_rows)==366 and csv_rows[59]['Date']=='2028-02-29' and
+          csv_rows[0]['Maghrib']=='17:00' and csv_rows[111]['Estimated fields']=='Sunrise',
+          'full-year CSV includes leap day and estimated fields')
+    pg.select_option('#ptSource','default')
+    check(pg.evaluate("dayTimes(2026,1,1).maghrib.toISOString()==='2026-01-01T14:02:00.000Z'"),
+          'switching back restores the original Kalar table')
+    pg.evaluate("applyLoc('f:121364'); RENDER.prayer()")
+    check(pg.evaluate("""kdActive() && locTZ()==='Asia/Damascus' &&
+      dayTimes(2026,1,1).sunrise.toISOString()==='2026-01-01T04:43:00.000Z'"""),
+      'Syrian sheet uses standard-time offset')
+    pg.evaluate("applyLoc('f:900002'); RENDER.prayer()")
+    check(pg.is_visible('.kd-picker small') and pg.evaluate('!kdActive() && officialOn()'),
+          'unsupported towns show an explicit fallback')
+    pg.evaluate("applyLoc('f:77359'); S.ptOfficial=false; save(); RENDER.prayer()")
+    pg.select_option('#ptSource','default')
+    check(pg.evaluate('!officialOn()'), 'custom calculation preference is preserved')
+
     pg.evaluate("openSurah(67)")
     pg.locator('#m-67-1').evaluate("el => el.click()")
     pg.locator('#read-speed').fill('26')
