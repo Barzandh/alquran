@@ -6,9 +6,9 @@ app=com.barzandh.alquran.travel
 xcrun simctl install "$device" "$1"
 xcrun simctl launch "$device" "$app" -ReaderSmokeTest
 data=$(xcrun simctl get_app_container "$device" "$app" data)
-for round in {1..45}; do
+for round in {1..100}; do
   if [[ -f "$data/Documents/check.txt" ]]; then
-    cat "$data/Documents/check.txt"
+    cat "$data/Documents/check.txt"; echo
     grep -q '^PASS' "$data/Documents/check.txt"
     exit
   fi

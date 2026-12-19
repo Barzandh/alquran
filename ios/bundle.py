@@ -74,6 +74,11 @@ patch(part('<div><b>How alerts reach you</b>', '<div class="row" style="margin-t
 html = html.replace('Prayer, azkar and Quran reminders. Turn on what you want, then add them to your Calendar for alarms that ring even when AlQuran is closed.',
       'Prayer-based alerts are scheduled on this iPhone. For other reminders, use Calendar below.')
 patch("if (t.checked) remTick(new Date(), true);", "if (t.checked) { remTick(new Date(), true); if (remList().some(r=>r.id===id && r.anchor)) iosPost('notifications'); }")
+# Some WebKit releases expose local scheme responses with status zero.
+# Retain both the decompression and ayah-count checks on the bundled bytes.
+old = "if (!r.ok) throw new Error('Could not load ' + id"
+assert html.count(old) == 2
+html = html.replace(old, "if (!r.ok && !(r.status===0 && location.protocol==='alquran:' && r.type!=='opaque')) throw new Error('Could not load ' + id")
 patch('window.__PWA__=1','window.__PWA__=0')
 (out/'index.html').write_text(html)
 for folder in ['data','fonts','icons']:

@@ -321,8 +321,13 @@ final class OfflineFiles: NSObject, WKURLSchemeHandler {
         let mime = ["bin":"application/octet-stream","woff2":"font/woff2","woff":"font/woff",
                     "html":"text/html","webmanifest":"application/manifest+json"][ext]
             ?? UTType(filenameExtension:ext)?.preferredMIMEType ?? "application/octet-stream"
-        task.didReceive(URLResponse(url:url,mimeType:mime,expectedContentLength:bytes.count,
-                                    textEncodingName:ext == "html" ? "utf-8" : nil))
+        // A plain URLResponse gets status zero in WebKit's Fetch API.
+        let headers = ["Content-Type":mime + (ext == "html" ? "; charset=utf-8" : ""),
+                       "Content-Length":String(bytes.count)]
+        guard let response = HTTPURLResponse(url:url,statusCode:200,httpVersion:"HTTP/1.1",headerFields:headers) else {
+            task.didFailWithError(URLError(.badServerResponse)); return
+        }
+        task.didReceive(response)
         task.didReceive(bytes)
         task.didFinish()
     }
