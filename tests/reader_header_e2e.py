@@ -44,6 +44,17 @@ with sync_playwright() as p:
     pg.wait_for_selector('#m-2-255.cur')
     check(pg.evaluate("""document.querySelector('#m-2-255').getBoundingClientRect().top >=
           document.querySelector('#rfQuery').getBoundingClientRect().bottom"""), 'start of long ayah visible')
+    # A nearby ayah may intersect the reading line. The chosen one wins
+    # even after the temporary highlight has gone away.
+    pg.wait_for_selector('#m-2-255.cur', state='hidden', timeout=5000)
+    pg.evaluate("window.__originalPlay=playAt; window.__chosen=[]; playAt=i=>__chosen.push(R.items[i].n); 0")
+    pg.click('#qhPlay')
+    check(pg.evaluate("__chosen") == [255], 'Play starts at the search result')
+    pg.evaluate("window.scrollTo(0,0)")
+    pg.wait_for_function("scrollY < 3")
+    pg.click('#qhPlay')
+    check(pg.evaluate("__chosen") == [255, 1], 'scrolling away releases the search result')
+    pg.evaluate("playAt=__originalPlay; 0")
     pg.fill('#rfQuery','Al-Mulk')
     pg.press('#rfQuery','Enter')
     pg.wait_for_selector('#m-67-1')
