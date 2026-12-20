@@ -22,8 +22,7 @@ with sync_playwright() as p:
     pg.goto(URL + '#home'); pg.wait_for_timeout(1200)
     check(pg.evaluate("document.querySelector('#qHead').hidden"), 'header hidden outside the reader')
     pg.evaluate("openSurah(67)"); pg.wait_for_timeout(2000)
-    # The reading page starts free of navigation. Exercise the controls before
-    # showing the original header to test its cartouche, wheels and playback.
+    # The top controls, quick search and bottom tabs are present on entry.
     def tap_text():
         pg.locator('#m-67-1').evaluate("el => el.click()")
         pg.wait_for_selector('#readPanel')
@@ -32,10 +31,33 @@ with sync_playwright() as p:
     def turn(width, height):
         pg.set_viewport_size({'width': width, 'height': height})
         pg.wait_for_timeout(350)
-    check(pg.evaluate("""['#qHead','.qbar','.topbar','#bottom','.side'].every(
-        s => getComputedStyle(document.querySelector(s)).display === 'none') &&
-        getComputedStyle(document.querySelector('.mushaf'), '::before').display === 'none'"""),
-        'reading hides top, side and bottom controls and the frame')
+    check(all(pg.is_visible(x) for x in ['#qHead','#qhPlay','#qhSet','#rfQuery','#bottom','#qBody .shead']),
+          'reader opens with the complete header, search and bottom tabs')
+    check(all(pg.is_hidden(x) for x in ['.side','.topbar','.qbar','#player']),
+          'no duplicate bars or inactive player')
+    check(pg.evaluate("""document.querySelector('#rfQuery').getBoundingClientRect().top >=
+          document.querySelector('#qHead').getBoundingClientRect().bottom"""), 'search under heading')
+    pg.fill('#rfQuery','البقرة')
+    check('البقرة' in pg.inner_text('#rfMenu'), 'Arabic Surah name')
+    pg.fill('#rfQuery','٢:٢٥٥')
+    pg.click('#rfMenu [role=option]')
+    pg.wait_for_selector('#m-2-255.cur')
+    check(pg.evaluate("""document.querySelector('#m-2-255').getBoundingClientRect().top >=
+          document.querySelector('#rfQuery').getBoundingClientRect().bottom"""), 'start of long ayah visible')
+    pg.fill('#rfQuery','Al-Mulk')
+    pg.press('#rfQuery','Enter')
+    pg.wait_for_selector('#m-67-1')
+    pg.wait_for_function("scrollY < 3")
+    check('الملك' in pg.inner_text('#qhGo'), 'Latin search returns to Surat al-Mulk')
+    pg.click('#qhSet')
+    pg.wait_for_selector('#readPanel')
+    for pref, target in [('showFind','#rfQuery'),('showNav','#bottom')]:
+        label = pg.locator('label:has([data-pref="'+pref+'"])')
+        label.click()
+        check(pg.is_hidden(target), pref + ' can be disabled')
+        label.click()
+        check(pg.is_visible(target), pref + ' can be restored')
+    pg.click('[data-reader=done]')
     check(pg.is_visible('#asFab') and not pg.is_visible('#asBar'), 'one compact auto-scroll button')
     pg.click('#asFab')
     pg.wait_for_function('AS.on && scrollY > 1', timeout=5000)
@@ -64,6 +86,9 @@ with sync_playwright() as p:
     turn(844,390)
     check(pg.input_value('#read-speed') == '42', 'reset leaves the other orientation unchanged')
     turn(390,844)
+    pg.click('[data-reader=menus]')
+    check(all(pg.is_hidden(x) for x in ['#qHead','#bottom','#rfQuery']), 'focus mode is optional')
+    tap_text()
     pg.click('[data-reader=menus]')
     pg.evaluate('window.scrollTo(0,0)')
     pg.wait_for_timeout(450)

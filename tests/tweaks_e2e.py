@@ -26,10 +26,7 @@ with sync_playwright() as p:
     pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL + '#home'); pg.wait_for_timeout(1200)
     pg.evaluate("openSurah(67)"); pg.wait_for_timeout(1800)
-    # Test the optional toolbar and header settings with menus visible.
-    pg.locator('#m-67-1').evaluate("el => el.click()")
-    pg.click('[data-reader=menus]')
-    check(pg.is_visible('#qHead'), 'can reveal the header before adjusting it')
+    check(pg.is_visible('#qHead'), 'header shown on entry')
     def set_(k, v):
         pg.evaluate(SET, [k, v]); pg.wait_for_timeout(150)
     pg.evaluate("openDrawer()"); pg.wait_for_timeout(300)
@@ -128,6 +125,20 @@ with sync_playwright() as p:
     pg.click('#v-prayer [data-loc=refresh]')
     pg.wait_for_function("S.loc.fid===77359")
     check('Location checked' in pg.inner_text('#v-prayer [data-geo-status]') and pg.evaluate("S.locMode==='always'"),'one-tap refresh checks Erbil and preserves consent')
+    # Build the entire list, including all Syrian rows, even with GPS selected.
+    pg.click('#v-prayer [data-loc=open]')
+    pg.wait_for_selector('#cityResults .lsitem.on')
+    query = pg.locator('#locSheet input')
+    check(pg.locator('#cityResults .lsitem').count() == pg.evaluate('locEntries().length'), 'city list opens')
+    for alias, city in [('هەولێر','Erbil'), ('أربيل','Erbil'), ('Hawler','Erbil'),
+                        ('دهۆک','Duhok'), ('Slemani','Sulaymaniyah'), ('دمشق','Damascus')]:
+        query.fill(alias)
+        check(city in pg.locator('#cityResults .lsitem').first.inner_text(),alias + ' matches ' + city)
+    query.fill('zzzzzxy')
+    check(pg.is_visible('#cityResults .lsnone'), 'unknown city offers a retry')
+    pg.click('#cityResults [data-ls=clear]')
+    pg.click('#locSheet .lsback')
+    check(pg.evaluate("S.loc.fid===77359 && S.locMode==='always'"), 'cancel keeps automatic location')
     # A different source must survive reload and supply the same times to
     # the app, the full-year export and local / push reminder schedules.
     check(pg.input_value('#ptSource')=='default','new timetable is opt-in')
@@ -167,6 +178,12 @@ with sync_playwright() as p:
     pg.select_option('#ptSource','default')
     check(pg.evaluate('!officialOn()'), 'custom calculation preference is preserved')
 
+    pg.click('#v-prayer [data-loc=open]')
+    pg.fill('#locSheet input','Dohuk')
+    pg.click('#cityResults .lsitem')
+    pg.wait_for_selector('#v-prayer .loc-title:has-text("Duhok")')
+    check(pg.evaluate("S.loc.fid===77340 && S.locMode==='off' && officialOn()") and pg.locator('.ptimes .pt').count()==6,
+          'selecting a city switches to its timetable')
     pg.evaluate("openSurah(67)")
     pg.locator('#m-67-1').evaluate("el => el.click()")
     pg.locator('#read-speed').fill('26')
