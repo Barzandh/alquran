@@ -51,7 +51,7 @@ with sync_playwright() as p:
             ['#qhPlay','#qhSet'].every(s=>{
               const button=rect(s), icon=rect(s+' svg');
               return icon.top>=inset && button.bottom<=head.bottom &&
-                (w>h || (button.width>=44 && button.height>=44));
+                (innerWidth>innerHeight || (button.width>=44 && button.height>=44));
             });
         }""", [inset, header]), f'{w} × {h} with {inset}px top inset keeps title and controls in compact header')
     pg.evaluate("document.body.style.removeProperty('--qh-inset')")
