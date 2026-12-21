@@ -22,7 +22,7 @@ with sync_playwright() as p:
     pg.goto(URL + '#home'); pg.wait_for_timeout(1200)
     check(pg.evaluate("document.querySelector('#qHead').hidden"), 'header hidden outside the reader')
     pg.evaluate("openSurah(67)"); pg.wait_for_timeout(2000)
-    # The top controls, quick search and bottom tabs are present on entry.
+    # Quick search is optional. The title and both sets of controls stay visible.
     def tap_text():
         pg.locator('#m-67-1').evaluate("el => el.click()")
         pg.wait_for_selector('#readPanel')
@@ -31,10 +31,32 @@ with sync_playwright() as p:
     def turn(width, height):
         pg.set_viewport_size({'width': width, 'height': height})
         pg.wait_for_timeout(350)
-    check(all(pg.is_visible(x) for x in ['#qHead','#qhPlay','#qhSet','#rfQuery','#bottom','#qBody .shead']),
-          'reader opens with the complete header, search and bottom tabs')
-    check(all(pg.is_hidden(x) for x in ['.side','.topbar','.qbar','#player']),
-          'no duplicate bars or inactive player')
+    check(all(pg.is_visible(x) for x in ['#qHead','#qhPlay','#qhSet','#bottom','#qBody .shead']),
+          'reader opens with the complete header and bottom tabs')
+    check(all(pg.is_hidden(x) for x in ['.side','.topbar','.qbar','#player','#readFind','#rfQuery']),
+          'search row, duplicate bars and inactive player hidden on entry')
+    check(pg.evaluate("""document.querySelector('#readerHead').offsetHeight ===
+          document.querySelector('#qHead').offsetHeight"""), 'no reserved space for hidden search')
+    # Exercise the production padding rule with the 34 px bottom inset of a tall iPhone.
+    pg.evaluate("""() => {
+        for (const tag of document.querySelectorAll('style')) {
+            if (tag.textContent.includes('body.q-reading #bottom{display:flex'))
+                tag.textContent=tag.textContent.replaceAll(/env\\(safe-area-inset-bottom[^)]*\\)/g,'34px');
+        }
+    }""")
+    for w,h in [(440,956),(844,390),(390,844)]:
+        turn(w,h)
+        check(pg.evaluate("""() => {
+          const nav=document.querySelector('#bottom'), tabs=nav.querySelectorAll('a,.bedit');
+          const inset=parseFloat(getComputedStyle(nav).paddingBottom);
+          return inset===12 && nav.getBoundingClientRect().bottom===innerHeight &&
+            tabs.length===7 && Array.from(tabs).every(el=>el.getBoundingClientRect().bottom<=innerHeight-12) &&
+            document.querySelector('#asFab').getBoundingClientRect().bottom<=nav.getBoundingClientRect().top;
+        }"""), f'{w} × {h} has compact bottom spacing and accessible tabs')
+    pg.click('#qhSet')
+    pg.locator('label:has([data-pref="showFind"])').click()
+    pg.click('[data-reader=done]')
+    check(pg.is_visible('#rfQuery'), 'reader search can still be enabled deliberately')
     check(pg.evaluate("""document.querySelector('#rfQuery').getBoundingClientRect().top >=
           document.querySelector('#qHead').getBoundingClientRect().bottom"""), 'search under heading')
     pg.fill('#rfQuery','البقرة')

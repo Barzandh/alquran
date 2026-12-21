@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AlQuran">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<script>window.__PWA__=1;window.__BUILD__="20261220.042200";</script>
+<script>window.__PWA__=1;window.__BUILD__="20261221.105300";</script>
 <meta name="theme-color" content="#0b3527">
 <title>AlQuran — Quran, Prayer & Azkar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1186,7 +1186,8 @@ body.q-reading #v-quran .mushaf{max-width:var(--pagew,none)}
   body.q-reading .mushaf .bism{margin:0 auto 18px;padding:0 14px;line-height:1.85;border-radius:100px;color:var(--mq-ink);border:1px solid var(--rdiv);background:linear-gradient(120deg,transparent,var(--rmark),transparent);font-size:clamp(21px,calc(var(--qsize)*.8),min(7.15vw,44px))}
   body.q-reading .mushaf .mtext{overflow-wrap:anywhere}
   body.q-reading .mushaf .amark{font-family:RBNaskh,serif}
-  body.q-reading #bottom{display:flex;position:fixed;inset:auto 0 0;z-index:45;border-top:1px solid var(--rdiv);background:var(--rbg);padding:6px max(3px,env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(3px,env(safe-area-inset-left));justify-content:space-evenly}
+  /* Keep the tab labels above the gesture bar without a second strip of padding. */
+  body.q-reading #bottom{display:flex;position:fixed;inset:auto 0 0;z-index:45;border-top:1px solid var(--rdiv);background:var(--rbg);padding:6px max(3px,env(safe-area-inset-right)) clamp(2px,env(safe-area-inset-bottom,0px),12px) max(3px,env(safe-area-inset-left));justify-content:space-evenly}
   body.q-reading #bottom :is(a,.bedit){min-width:0;min-height:48px;display:flex;flex:1;align-items:center;justify-content:center;flex-direction:column;gap:4px;color:var(--rnav);font:600 clamp(10px,2.8vw,13px)/1.2 system-ui,sans-serif;text-decoration:none;padding:3px 0;position:relative}
   body.q-reading #bottom :is(a,.bedit) svg{width:22px;height:22px}
   body.q-reading #bottom a.on{color:var(--rblue)}
@@ -1236,7 +1237,7 @@ body.q-reading #v-quran .mushaf{max-width:var(--pagew,none)}
  body.q-reading{--rh:50px}
  body.q-reading .qh-btn{height:40px;width:40px}
  body.q-reading .qh-cart{height:42px;flex-basis:230px;flex-direction:row-reverse;gap:12px}
- body.q-reading #bottom{padding-block:3px calc(3px + env(safe-area-inset-bottom))}
+ body.q-reading #bottom{padding-top:3px}
  body.q-reading #bottom :is(a,.bedit){min-height:38px;flex-direction:row;gap:5px;font-size:11px}
  body.q-reading #bottom :is(a,.bedit) svg{width:18px;height:18px}
  body.q-reading #bottom a.on:before{top:-4px}
@@ -1264,7 +1265,7 @@ body.q-reading #v-quran .mushaf{max-width:var(--pagew,none)}
 body.q-reading #readPanel .pref-toggle input:checked + span{background:#364990}
 body.q-reading #readPanel .choices button:not(.on):hover{color:var(--rblue)}
 </style>
-<style>body:not(.q-reading) #readFind,body.read-focus #readFind,body.hide-reader-search #readFind,#readFind [hidden]{display:none!important}
+<style>body:not(.show-reader-search) #readFind,body.read-focus #readFind,#readFind [hidden]{display:none!important}
 #readerHead{position:sticky;top:0;z-index:37;background:var(--rbg)}
 #readerHead .qhead{position:relative;top:auto}
 #readFind{max-width:720px;margin:0 auto;position:relative;padding:10px 14px 5px}
@@ -3966,8 +3967,19 @@ function refreshLocation(manual = false, after, fail, recheck = false) {
   GEO.warned = false;
   const ready = loadPT().catch(() => null);
   const options = { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
-  function follow() {
+  // The saved mode records intent. Only a browser grant lets a background
+  // check run without showing a permission dialog. Recheck before retries too.
+  async function mayLocateSilently(showStatus) {
+    let state;
+    try { state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
+    if (!current()) return false;
+    if (state === 'granted') return true;
+    if (showStatus) drawGeoStatus(state === 'denied' ? 'Location access blocked' : 'Tap to refresh');
+    return false;
+  }
+  async function follow() {
     if (!current() || mode !== 'live' || GEO.watch != null) return;
+    if (!(await mayLocateSilently(false)) || !current() || GEO.watch != null) return;
     GEO.watch = geo.watchPosition(p => {
       if (!current()) return;
       GEO.warned = false;
@@ -3978,7 +3990,9 @@ function refreshLocation(manual = false, after, fail, recheck = false) {
       if (err.code === 1) { stopLocation(); locationError(err); }
     }, { enableHighAccuracy: false, maximumAge: 0, timeout: 30000 });
   }
-  function request(retry) {
+  async function request(retry) {
+    // Keep the explicit tap synchronous so the browser can use its activation.
+    if (!manual && !(await mayLocateSilently(true))) return;
     if (!current()) return;
     drawGeoStatus('Finding your location…');
     geo.getCurrentPosition(async p => {
@@ -4002,20 +4016,7 @@ function refreshLocation(manual = false, after, fail, recheck = false) {
       if (err.code !== 1) ready.then(follow);
     }, { ...options, enableHighAccuracy: !retry });
   }
-  // A saved live choice explicitly opts in to asking the OS again if needed.
-  // WebKit can report "prompt" or omit the Permissions API entirely.
-  if (manual) { request(false); return; }
-  async function check() {
-    let state = 'unknown';
-    try { state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch (e) {}
-    if (!current()) return;
-    if (state === 'denied') { locationError({ code: 1 }); return; }
-    if (mode !== 'live' && state !== 'granted' && (state !== 'unknown' || IS_IOS)) {
-      drawGeoStatus('Tap to refresh'); return;
-    }
-    request(false);
-  }
-  check();
+  request(false);
 }
 function syncLocationVisibility(event) {
   const visible = event?.type !== 'pagehide' && document.visibilityState === 'visible';
@@ -7568,7 +7569,7 @@ const QRead = (() => {
     css.setProperty('--read-edge', values.edge + 'px');
     document.body.classList.toggle('read-clean', active && S.hideScrollButton === true);
     document.body.classList.toggle('hide-reader-tabs',active && !!S.hideReaderTabs);
-    document.body.classList.toggle('hide-reader-search',active && !!S.hideReaderSearch);
+    document.body.classList.toggle('show-reader-search',active && S.showReaderSearch === true);
     const panel = $('#readPanel');
     if (panel) {
       for (const el of $$('[data-choice="preset"]',panel)) {
@@ -7629,7 +7630,7 @@ const QRead = (() => {
       $('#qBody').tabIndex = 0;
     } else {
       if ($('#readPanel')) closeModal();
-      document.body.classList.remove('read-clean','hide-reader-tabs','hide-reader-search');readerFind.hide(true);
+      document.body.classList.remove('read-clean','hide-reader-tabs','show-reader-search');readerFind.hide(true);
       $('#qBody').removeAttribute('tabindex');
       for (const prop of ['--qsize','--qlh','--read-edge']) $('#qBody').style.removeProperty(prop);
     }
@@ -7653,7 +7654,7 @@ const QRead = (() => {
       ${choiceGroup('Text size','preset',[['compact','Compact'],['regular','Regular'],['large','Large']],null)}
       <div class="fields">${sliders}</div>
       <div class="pref-grid">
-        ${preferenceToggle('Surah search','showFind',!S.hideReaderSearch)}
+        ${preferenceToggle('Surah search','showFind',S.showReaderSearch === true)}
         ${preferenceToggle('Bottom tabs','showNav',!S.hideReaderTabs)}
         ${preferenceToggle('Auto-scroll button','showScroll',!S.hideScrollButton)}
         ${preferenceToggle('Stop at the end of a surah','stopSurah',S.stopSurah)}
@@ -7671,7 +7672,7 @@ const QRead = (() => {
       box.oninput = e => {
         const pref = e.target.dataset.pref;
         if (pref==='showFind'||pref==='showNav') {
-          if(pref==='showFind') S.hideReaderSearch=!e.target.checked; else S.hideReaderTabs=!e.target.checked;
+          if(pref==='showFind') S.showReaderSearch=e.target.checked; else S.hideReaderTabs=!e.target.checked;
           apply(); save(); measureChrome(); restore();return;
         }
         if (pref==='showScroll' || pref==='stopSurah') {
