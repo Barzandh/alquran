@@ -10,7 +10,7 @@
 <meta name="apple-mobile-web-app-title" content="AlQuran">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<script>window.__PWA__=1;window.__BUILD__="20261221.124500";</script>
+<script>window.__PWA__=1;window.__BUILD__="20261221.153403";</script>
 <meta name="theme-color" content="#0b3527">
 <title>AlQuran — Quran, Prayer & Azkar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1341,6 +1341,7 @@ body.q-reading #readPanel .choices button:not(.on):hover{color:var(--rblue)}
    --read-paper:var(--reader-paper);--rbg:var(--reader-paper);
    --rnav:var(--reader-muted);--rdiv:var(--reader-rule);--rmark:var(--reader-wash);
    --rblue:var(--reader-accent);--rh:56px;
+   --qh-inset:env(safe-area-inset-top,0px);--qh-trim:0px;
    background:var(--reader-paper);color:var(--reader-ink);
  }
  body.q-reading.qh-on #v-quran {
@@ -1351,8 +1352,9 @@ body.q-reading #readPanel .choices button:not(.on):hover{color:var(--rblue)}
  body.q-reading #qHead{padding:0;background:transparent;box-shadow:none}
  body.q-reading #readerHead .qh-band{
    --qh-navy:var(--reader-deep);
-   height:calc(var(--rh) + env(safe-area-inset-top,0px));
-   padding-top:env(safe-area-inset-top,0px);
+   --qh-top:calc(var(--qh-inset) - var(--qh-trim));
+   height:calc(var(--rh) + var(--qh-top));
+   padding-top:var(--qh-top);
    background:radial-gradient(ellipse at 50% 100%,#ffffff0c,transparent 72%),
      linear-gradient(100deg,var(--reader-deep),var(--reader-solid) 48%,var(--reader-deep));
    border:0;box-shadow:0 1px 5px #0002;
@@ -1414,6 +1416,12 @@ body.q-reading #readPanel .choices button:not(.on):hover{color:var(--rblue)}
 @media screen and (max-height:515px) and (orientation:landscape){
  body.q-reading{--rh:48px}
  body.q-reading .qh-band .qh-cart{gap:12px}
+}
+/* On portrait phones use a compact row, reclaiming up to 10px of
+   the tall status-area margin. Keep normal insets intact and icons below it. */
+@media screen and (max-width:600px) and (orientation:portrait){
+ body.q-reading{--rh:48px;--qh-trim:clamp(0px,calc(var(--qh-inset) - 52px),10px)}
+ body.q-reading .qh-band .qh-cart{height:44px;gap:0;padding-top:2px}
 }
 @media screen and (max-width:374px){body.q-reading .qh-cart::before,body.q-reading .qh-cart::after{display:none}}
 </style>

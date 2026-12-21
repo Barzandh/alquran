@@ -37,6 +37,24 @@ with sync_playwright() as p:
           'search row, duplicate bars and inactive player hidden on entry')
     check(pg.evaluate("""document.querySelector('#readerHead').offsetHeight ===
           document.querySelector('#qHead').offsetHeight"""), 'no reserved space for hidden search')
+    # Model the status row even in Chromium, which normally reports a zero inset.
+    for w,h,inset,header in [(440,956,62,100),(393,852,59,100),(390,844,47,95),
+                              (320,568,0,48),(844,390,0,48),(820,1180,24,80)]:
+        turn(w,h)
+        check(pg.evaluate("""([inset,header]) => {
+          document.body.style.setProperty('--qh-inset',inset+'px');
+          const rect = s => document.querySelector(s).getBoundingClientRect();
+          const head=rect('#readerHead'), name=rect('#qhGo b'), juz=rect('#qhGo small');
+          const separate = juz.bottom<=name.top || name.right<=juz.left || juz.right<=name.left;
+          return head.height===header && head.top===0 && name.bottom<=head.bottom &&
+            separate && Math.round(juz.top)>=inset-4 &&
+            ['#qhPlay','#qhSet'].every(s=>{
+              const button=rect(s), icon=rect(s+' svg');
+              return icon.top>=inset && button.bottom<=head.bottom &&
+                (w>h || (button.width>=44 && button.height>=44));
+            });
+        }""", [inset, header]), f'{w} × {h} with {inset}px top inset keeps title and controls in compact header')
+    pg.evaluate("document.body.style.removeProperty('--qh-inset')")
     # Exercise the production padding rule with the 34 px bottom inset of a tall iPhone.
     pg.evaluate("""() => {
         for (const tag of document.querySelectorAll('style')) {
