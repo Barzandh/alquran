@@ -69,7 +69,7 @@ final class App: UIResponder, UIApplicationDelegate, CLLocationManagerDelegate {
         var next = value.filter { !($0.value is NSNull) }
         if mode == "live" && next["locMode"] as? String == "live" && reader?.firstConfig == true,
            let loc = config["loc"] as? Object {
-            for field in ["loc", "method", "asr", "highLat", "ptOfficial"] {
+            for field in ["loc", "method", "asr", "highLat", "ptOfficial", "ptSource"] {
                 if let saved = config[field] { next[field] = saved }
             }
             reader?.call("iosRestore", [loc, config])
@@ -261,8 +261,10 @@ final class Reader: UIViewController, WKNavigationDelegate {
           await window.iosFix(35.6748,44.0707,'once');
           if (S.loc.fid !== 900002) throw Error('Dibis not selected');
           S.locMode='live';
-          window.iosRestore({fid:77359,lat:36.19,lng:44.01,tz:'Asia/Baghdad',name:'Erbil'});
+          window.iosRestore({fid:77359,lat:36.19,lng:44.01,tz:'Asia/Baghdad',name:'Erbil'},{ptSource:'kdev'});
           if (LS.get('settings',{}).loc.fid !== 77359) throw Error('Background city not restored');
+          if (LS.get('settings',{}).ptSource !== 'kdev') throw Error('Background timetable not restored');
+          S.ptSource='default';
           S.locMode='once';
           await window.iosFix(35.6748,44.0707,'once');
           return 'ok';

@@ -22,8 +22,7 @@ with sync_playwright() as p:
     pg.goto(URL + '#home'); pg.wait_for_timeout(1200)
     check(pg.evaluate("document.querySelector('#qHead').hidden"), 'header hidden outside the reader')
     pg.evaluate("openSurah(67)"); pg.wait_for_timeout(2000)
-    # The reading page starts free of navigation. Exercise the controls before
-    # showing the original header to test its cartouche, wheels and playback.
+    # Quick search is optional. The title and both sets of controls stay visible.
     def tap_text():
         pg.locator('#m-67-1').evaluate("el => el.click()")
         pg.wait_for_selector('#readPanel')
@@ -32,10 +31,95 @@ with sync_playwright() as p:
     def turn(width, height):
         pg.set_viewport_size({'width': width, 'height': height})
         pg.wait_for_timeout(350)
-    check(pg.evaluate("""['#qHead','.qbar','.topbar','#bottom','.side'].every(
-        s => getComputedStyle(document.querySelector(s)).display === 'none') &&
-        getComputedStyle(document.querySelector('.mushaf'), '::before').display === 'none'"""),
-        'reading hides top, side and bottom controls and the frame')
+    check(all(pg.is_visible(x) for x in ['#qHead','#qhPlay','#qhSet','#bottom','#qBody .shead']),
+          'reader opens with the complete header and bottom tabs')
+    check(all(pg.is_hidden(x) for x in ['.side','.topbar','.qbar','#player','#readFind','#rfQuery']),
+          'search row, duplicate bars and inactive player hidden on entry')
+    check(pg.evaluate("""document.querySelector('#readerHead').offsetHeight ===
+          document.querySelector('#qHead').offsetHeight"""), 'no reserved space for hidden search')
+    # Exercise the production padding rule with the 34 px bottom inset of a tall iPhone.
+    pg.evaluate("""() => {
+        for (const tag of document.querySelectorAll('style')) {
+            if (tag.textContent.includes('body.q-reading #bottom{display:flex'))
+                tag.textContent=tag.textContent.replaceAll(/env\\(safe-area-inset-bottom[^)]*\\)/g,'34px');
+        }
+    }""")
+    for w,h in [(440,956),(844,390),(390,844)]:
+        turn(w,h)
+        check(pg.evaluate("""() => {
+          const nav=document.querySelector('#bottom'), tabs=nav.querySelectorAll('a,.bedit');
+          const inset=parseFloat(getComputedStyle(nav).paddingBottom);
+          return inset===12 && nav.getBoundingClientRect().bottom===innerHeight &&
+            tabs.length===7 && Array.from(tabs).every(el=>el.getBoundingClientRect().bottom<=innerHeight-12) &&
+            document.querySelector('#asFab').getBoundingClientRect().bottom<=nav.getBoundingClientRect().top;
+        }"""), f'{w} × {h} has compact bottom spacing and accessible tabs')
+        check(pg.evaluate("""() => {
+          const title=document.querySelector('#qhGo'), bounds=title.getBoundingClientRect();
+          return Array.from(title.children).every(el=>{
+            const r=el.getBoundingClientRect();
+            return r.top>=bounds.top && r.bottom<=bounds.bottom;
+          });
+        }"""), f'{w} × {h} keeps the Arabic title inside the header')
+    check(pg.evaluate("""getComputedStyle(document.querySelector('#qHead')).paddingTop==='0px' &&
+          document.querySelector('#qHead').offsetHeight<=56"""), 'compact header without an extra status strip')
+    pg.click('#qhSet')
+    def appearance(mode):
+        pg.click('[data-choice="appearance"][data-value="'+mode+'"]')
+        pg.wait_for_selector('[data-choice="appearance"][data-value="'+mode+'"][aria-pressed="true"]')
+    def paper():
+        return pg.evaluate("getComputedStyle(document.querySelector('#qBody .mushaf')).backgroundColor")
+    appearance('dark')
+    night = paper()
+    pg.evaluate("S.rbTheme='c-burgundy';applyAppColours()")
+    check(pg.evaluate("document.documentElement.dataset.theme==='dark'") and night != paper(),
+          'dark Quran paper follows the app accent')
+    pg.emulate_media(color_scheme='light')
+    appearance('auto')
+    pg.wait_for_function("document.documentElement.dataset.theme==='light'")
+    day = paper()
+    pg.emulate_media(color_scheme='dark')
+    pg.wait_for_function("document.documentElement.dataset.theme==='dark'")
+    check(day != paper() and pg.evaluate("LS.get('settings',{}).themeAuto"), 'Auto follows phone appearance and stays selected')
+    appearance('light')
+    check(day == paper() and pg.evaluate("!S.themeAuto"), 'manual light overrides a dark phone setting')
+    pg.evaluate("S.rbTheme='green';applyAppColours()")
+    pg.locator('label:has([data-pref="showFind"])').click()
+    pg.click('[data-reader=done]')
+    check(pg.is_visible('#rfQuery'), 'reader search can still be enabled deliberately')
+    check(pg.evaluate("""document.querySelector('#rfQuery').getBoundingClientRect().top >=
+          document.querySelector('#qHead').getBoundingClientRect().bottom"""), 'search under heading')
+    pg.fill('#rfQuery','البقرة')
+    check('البقرة' in pg.inner_text('#rfMenu'), 'Arabic Surah name')
+    pg.fill('#rfQuery','٢:٢٥٥')
+    pg.click('#rfMenu [role=option]')
+    pg.wait_for_selector('#m-2-255.cur')
+    check(pg.evaluate("""document.querySelector('#m-2-255').getBoundingClientRect().top >=
+          document.querySelector('#rfQuery').getBoundingClientRect().bottom"""), 'start of long ayah visible')
+    # A nearby ayah may intersect the reading line. The chosen one wins
+    # even after the temporary highlight has gone away.
+    pg.wait_for_selector('#m-2-255.cur', state='hidden', timeout=5000)
+    pg.evaluate("window.__originalPlay=playAt; window.__chosen=[]; playAt=i=>__chosen.push(R.items[i].n); 0")
+    pg.click('#qhPlay')
+    check(pg.evaluate("__chosen") == [255], 'Play starts at the search result')
+    pg.evaluate("window.scrollTo(0,0)")
+    pg.wait_for_function("scrollY < 3")
+    pg.click('#qhPlay')
+    check(pg.evaluate("__chosen") == [255, 1], 'scrolling away releases the search result')
+    pg.evaluate("playAt=__originalPlay; 0")
+    pg.fill('#rfQuery','Al-Mulk')
+    pg.press('#rfQuery','Enter')
+    pg.wait_for_selector('#m-67-1')
+    pg.wait_for_function("scrollY < 3")
+    check('الملك' in pg.inner_text('#qhGo'), 'Latin search returns to Surat al-Mulk')
+    pg.click('#qhSet')
+    pg.wait_for_selector('#readPanel')
+    for pref, target in [('showFind','#rfQuery'),('showNav','#bottom')]:
+        label = pg.locator('label:has([data-pref="'+pref+'"])')
+        label.click()
+        check(pg.is_hidden(target), pref + ' can be disabled')
+        label.click()
+        check(pg.is_visible(target), pref + ' can be restored')
+    pg.click('[data-reader=done]')
     check(pg.is_visible('#asFab') and not pg.is_visible('#asBar'), 'one compact auto-scroll button')
     pg.click('#asFab')
     pg.wait_for_function('AS.on && scrollY > 1', timeout=5000)
@@ -64,6 +148,9 @@ with sync_playwright() as p:
     turn(844,390)
     check(pg.input_value('#read-speed') == '42', 'reset leaves the other orientation unchanged')
     turn(390,844)
+    pg.click('[data-reader=menus]')
+    check(all(pg.is_hidden(x) for x in ['#qHead','#bottom','#rfQuery']), 'focus mode is optional')
+    tap_text()
     pg.click('[data-reader=menus]')
     pg.evaluate('window.scrollTo(0,0)')
     pg.wait_for_timeout(450)

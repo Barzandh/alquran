@@ -30,8 +30,27 @@ def init(geo_state, loc_mode='live'):
   DeviceOrientationEvent.requestPermission = () => { __calls.motion++; const tap = navigator.userActivation && navigator.userActivation.isActive; if (!tap) __calls.motionNoTap++; return Promise.resolve(tap ? 'granted' : 'denied'); };
   Object.defineProperty(navigator, 'platform', { get: () => 'iPhone' });
   /* geolocation with a permission state */
-  const st = '%s';
-  if (navigator.permissions) { const q = navigator.permissions.query.bind(navigator.permissions); navigator.permissions.query = d => d && d.name === 'geolocation' ? Promise.resolve({ state: st }) : q(d); }
+  window.__permission = '%s';
+  window.__geoStatus = new EventTarget();
+  Object.defineProperty(__geoStatus, 'state', {get: () => __permission});
+  const delay = window.setTimeout.bind(window);
+  window.setTimeout = (fn, ms, ...args) => {
+    if (ms === 180000 && typeof fn === 'function') window.__recover = fn;
+    return delay(fn, ms, ...args);
+  };
+  if (__permission === 'missing') Object.defineProperty(navigator, 'permissions', {value:undefined});
+  else if (navigator.permissions) {
+    const q = navigator.permissions.query.bind(navigator.permissions);
+    navigator.permissions.query = d => {
+      if (!d || d.name !== 'geolocation') return q(d);
+      if (__permission === 'unsupported') return Promise.reject(new TypeError('unsupported'));
+      return Promise.resolve(__geoStatus);
+    };
+  }
+  window.__visible = state => {
+    Object.defineProperty(document, 'visibilityState', {configurable:true, value:state});
+    document.dispatchEvent(new Event('visibilitychange'));
+  };
   window.__coords = { latitude: 35.65, longitude: 44.06 };
   navigator.geolocation.getCurrentPosition = (ok, err, options) => { __calls.geo++; __calls.age = options.maximumAge; const coords = __coords; setTimeout(() => ok({ coords }), 10); };
   navigator.geolocation.watchPosition = ok => { __calls.watch++; window.__fix = ok; return 1; };
@@ -40,23 +59,51 @@ def init(geo_state, loc_mode='live'):
 
 with sync_playwright() as p:
     b = p.chromium.launch(args=['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'])
-    def page(geo='prompt', ua_ios=True, hash='home'):
+    def page(geo='prompt', ua_ios=True, hash='home', mode='live'):
         c = b.new_context(viewport={'width': 390, 'height': 844}, device_scale_factor=2, is_mobile=True, has_touch=True, service_workers='block',
                           user_agent='Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1' if ua_ios else None)
-        c.add_init_script(init(geo)); pg = c.new_page(); errs = []
+        c.add_init_script(init(geo, mode)); pg = c.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append(str(e)))
         pg.goto(URL + '#' + hash); pg.wait_for_timeout(2500)
         return c, pg, errs
 
     print('Location')
-    c, pg, errs = page('prompt')
+    for state, mode in [('prompt','live'), ('prompt','always'), ('missing','live'), ('unsupported','always')]:
+        c, pg, errs = page(state, hash='prayer', mode=mode)
+        pg.evaluate("__visible('hidden'); __visible('visible'); window.dispatchEvent(new Event('pageshow'))")
+        pg.wait_for_timeout(200)
+        check(pg.evaluate("__calls.geo === 0 && __calls.watch === 0 && S.loc && S.locMode === " + json.dumps(mode)),
+              f'{mode}, {state}: no prompt on launch or resume, city and mode kept')
+        check(pg.inner_text('#v-prayer [data-geo-status]') == 'Tap to refresh', 'quiet refresh option shown')
+        if state == 'prompt' and mode == 'live':
+            pg.click('#v-prayer [data-loc=refresh]')
+            pg.wait_for_timeout(250)
+            check(pg.evaluate("__calls.geo===1 && __calls.watch===0"), 'one explicit request, no follow-up prompt')
+            pg.evaluate("__visible('hidden'); __permission='granted'; __visible('visible')")
+            pg.wait_for_function("__calls.watch===1", timeout=4000)
+            check(pg.evaluate("__calls.geo===2"), 'automatic updates resume after a grant')
+            pg.evaluate("__visible('hidden'); __permission='prompt'; __visible('visible')")
+            pg.wait_for_timeout(250)
+            check(pg.evaluate("__calls.geo===2 && __calls.watch===1 && __calls.cleared"), 'expired permission is not requested again')
+            pg.evaluate("__permission='granted'; __geoStatus.dispatchEvent(new Event('change'))")
+            pg.wait_for_function("__calls.watch===2", timeout=4000)
+            check(pg.evaluate("__calls.geo===3"), 'permission returning restarts live updates without reopening')
+            pg.evaluate("__calls.cleared=false; __permission='denied'; __geoStatus.dispatchEvent(new Event('change'))")
+            pg.wait_for_function("__calls.cleared && GEO.watch===null", timeout=4000)
+            check(pg.evaluate("__calls.geo===3"), 'revocation stops the watch without another request')
+        if state == 'missing':
+            pg.click('#v-prayer [data-loc=gps]')
+            pg.click('[data-lm=live]')
+            pg.wait_for_function('__calls.watch===1', timeout=4000)
+            pg.evaluate('__fix({coords:{latitude:36.19,longitude:44.01}})')
+            pg.wait_for_function("S.loc.fid === 77359", timeout=4000)
+            check(pg.evaluate("__calls.watch===1 && __calls.geo===0"), 'one tap starts a single live watch without Permissions API')
+        check(not errs, 'no errors while permission is unavailable: ' + str(errs))
+        c.close()
+    c, pg, errs = page('granted')
     calls = pg.evaluate('__calls')
-    check(calls['geo'] == 1 and calls['watch'] == 1 and calls['age'] == 0, 'live choice requests a fresh fix even if iOS reports prompt')
+    check(calls['geo'] == 1 and calls['watch'] == 1 and calls['age'] == 0, 'granted live choice requests one fresh fix and starts one watch')
     pg.evaluate("""() => {
-      window.__visible = state => {
-        Object.defineProperty(document, 'visibilityState', {configurable:true, value:state});
-        document.dispatchEvent(new Event('visibilitychange'));
-      };
       window.__old = __fix;
       __visible('hidden');
       window.__coords = {latitude:36.19,longitude:44.01};
@@ -79,6 +126,11 @@ with sync_playwright() as p:
     c, pg, errs = page('granted')
     calls = pg.evaluate('__calls')
     check(calls['geo'] + calls['watch'] >= 1, f"permission still granted → silent automatic update works (geo {calls['geo']}, watch {calls['watch']})")
+    pg.evaluate("window.__coords={latitude:36.19,longitude:44.01}; __recover()")
+    pg.wait_for_function("__calls.watch===2 && S.loc.fid===77359", timeout=5000)
+    check(pg.evaluate("__calls.geo===2 && __calls.cleared"), 'a stalled watch is replaced and the city is refreshed')
+    pg.evaluate("__visible('hidden'); __recover(); __geoStatus.dispatchEvent(new Event('change'))")
+    check(pg.evaluate("__calls.geo===2 && __calls.watch===2"), 'old timer and permission callbacks are ignored while hidden')
     c.close()
 
     print('Compass')

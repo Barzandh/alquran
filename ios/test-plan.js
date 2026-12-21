@@ -23,4 +23,11 @@ assert(moved.events.every(e=>e.body.includes('Dibis')));
 assert.equal(plan({...prefs(),muteUntil:-1},erbil,time).events.length,0);
 assert.equal(plan(prefs(),null,time).events.length,0);
 assert.equal(plan(prefs(),{lat:21.4225,lng:39.8262},time).events.length,60);
+// Same destination, different Maghrib times depending on the saved timetable.
+for (const [ptSource,minute] of [['kdev','00'],['default','02']]) {
+  const r=plan({...prefs(),ptSource,alerts:[{title:'Maghrib',anchor:'maghrib'}]},
+    {lat:34.629,lng:45.327},Date.parse('2025-12-31T21:00:00Z'));
+  assert.equal(r.config.loc.fid,77398);
+  assert.equal(r.events[0].at,Date.parse('2026-01-01T14:'+minute+':00Z'));
+}
 console.log('Prayer scheduling tests passed');
