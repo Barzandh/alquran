@@ -53,6 +53,13 @@ with sync_playwright() as p:
             tabs.length===7 && Array.from(tabs).every(el=>el.getBoundingClientRect().bottom<=innerHeight-12) &&
             document.querySelector('#asFab').getBoundingClientRect().bottom<=nav.getBoundingClientRect().top;
         }"""), f'{w} × {h} has compact bottom spacing and accessible tabs')
+        check(pg.evaluate("""() => {
+          const title=document.querySelector('#qhGo'), bounds=title.getBoundingClientRect();
+          return Array.from(title.children).every(el=>{
+            const r=el.getBoundingClientRect();
+            return r.top>=bounds.top && r.bottom<=bounds.bottom;
+          });
+        }"""), f'{w} × {h} keeps the Arabic title inside the header')
     pg.click('#qhSet')
     pg.locator('label:has([data-pref="showFind"])').click()
     pg.click('[data-reader=done]')
