@@ -31,13 +31,20 @@ def init(geo_state, loc_mode='live'):
   Object.defineProperty(navigator, 'platform', { get: () => 'iPhone' });
   /* geolocation with a permission state */
   window.__permission = '%s';
+  window.__geoStatus = new EventTarget();
+  Object.defineProperty(__geoStatus, 'state', {get: () => __permission});
+  const delay = window.setTimeout.bind(window);
+  window.setTimeout = (fn, ms, ...args) => {
+    if (ms === 180000 && typeof fn === 'function') window.__recover = fn;
+    return delay(fn, ms, ...args);
+  };
   if (__permission === 'missing') Object.defineProperty(navigator, 'permissions', {value:undefined});
   else if (navigator.permissions) {
     const q = navigator.permissions.query.bind(navigator.permissions);
     navigator.permissions.query = d => {
       if (!d || d.name !== 'geolocation') return q(d);
       if (__permission === 'unsupported') return Promise.reject(new TypeError('unsupported'));
-      return Promise.resolve({ state: __permission });
+      return Promise.resolve(__geoStatus);
     };
   }
   window.__visible = state => {
@@ -78,6 +85,19 @@ with sync_playwright() as p:
             pg.evaluate("__visible('hidden'); __permission='prompt'; __visible('visible')")
             pg.wait_for_timeout(250)
             check(pg.evaluate("__calls.geo===2 && __calls.watch===1 && __calls.cleared"), 'expired permission is not requested again')
+            pg.evaluate("__permission='granted'; __geoStatus.dispatchEvent(new Event('change'))")
+            pg.wait_for_function("__calls.watch===2", timeout=4000)
+            check(pg.evaluate("__calls.geo===3"), 'permission returning restarts live updates without reopening')
+            pg.evaluate("__calls.cleared=false; __permission='denied'; __geoStatus.dispatchEvent(new Event('change'))")
+            pg.wait_for_function("__calls.cleared && GEO.watch===null", timeout=4000)
+            check(pg.evaluate("__calls.geo===3"), 'revocation stops the watch without another request')
+        if state == 'missing':
+            pg.click('#v-prayer [data-loc=gps]')
+            pg.click('[data-lm=live]')
+            pg.wait_for_function('__calls.watch===1', timeout=4000)
+            pg.evaluate('__fix({coords:{latitude:36.19,longitude:44.01}})')
+            pg.wait_for_function("S.loc.fid === 77359", timeout=4000)
+            check(pg.evaluate("__calls.watch===1 && __calls.geo===0"), 'one tap starts a single live watch without Permissions API')
         check(not errs, 'no errors while permission is unavailable: ' + str(errs))
         c.close()
     c, pg, errs = page('granted')
@@ -106,6 +126,11 @@ with sync_playwright() as p:
     c, pg, errs = page('granted')
     calls = pg.evaluate('__calls')
     check(calls['geo'] + calls['watch'] >= 1, f"permission still granted → silent automatic update works (geo {calls['geo']}, watch {calls['watch']})")
+    pg.evaluate("window.__coords={latitude:36.19,longitude:44.01}; __recover()")
+    pg.wait_for_function("__calls.watch===2 && S.loc.fid===77359", timeout=5000)
+    check(pg.evaluate("__calls.geo===2 && __calls.cleared"), 'a stalled watch is replaced and the city is refreshed')
+    pg.evaluate("__visible('hidden'); __recover(); __geoStatus.dispatchEvent(new Event('change'))")
+    check(pg.evaluate("__calls.geo===2 && __calls.watch===2"), 'old timer and permission callbacks are ignored while hidden')
     c.close()
 
     print('Compass')

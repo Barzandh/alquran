@@ -6,11 +6,11 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="AlQuran">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<script>window.__PWA__=1;window.__BUILD__="20261221.105600";</script>
+<script>window.__PWA__=1;window.__BUILD__="20261221.124500";</script>
 <meta name="theme-color" content="#0b3527">
 <title>AlQuran — Quran, Prayer & Azkar</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1023,9 +1023,7 @@ select.langsel{min-width:200px;max-width:100%;font:600 16px/1.2 var(--ui);paddin
 /* Reading mode applies only while a Quran range is open. Keep the window
    as the scroll container for recitation, bookmarks, pinch and auto-scroll. */
 @media screen {
-  body.q-reading { --side:0px; --read-paper:#fff; background:var(--read-paper) }
-  [data-theme=dark] body.q-reading { --read-paper:#12162a }
-  [data-theme=sepia] body.q-reading { --read-paper:var(--paper) }
+  body.q-reading { --side:0px }
   body.q-reading .side,body.q-reading.qh-on .topbar,body.q-reading:not(.no-head) #v-quran .qbar,body.q-reading.read-focus #v-quran .qbar,body.q-reading .mhint,
   body.q-reading .mushaf::before,
   body.q-reading #qBody .pbreak,body.q-reading #asBar { display:none!important }
@@ -1159,11 +1157,10 @@ body.q-reading #v-quran .mushaf{max-width:var(--pagew,none)}
 @media(max-width:570px){.kd-picker{grid-template-columns:minmax(0,1fr)}.kd-picker select{max-width:none}}
 </style>
 <style>@media screen {
-  body.q-reading{--rbase:max(var(--navh,0px), env(safe-area-inset-bottom,0px)); --rh:66px;--rblue:#344590;--rbg:var(--read-paper);--rnav:#5b6277;--rdiv:#dfe3ef;--rmark:#ecf0ff}
-  [data-theme=dark] body.q-reading{--rblue:#bdcaff;--rnav:#ccd1e6;--rdiv:#353d61;--rmark:#313e70}
+  body.q-reading{--rbase:max(var(--navh,0px), env(safe-area-inset-bottom,0px))}
   body.q-reading main{padding-top:0;padding-bottom:calc(var(--rbase) + var(--plh,0px) + 84px)}
   body.q-reading.read-clean main{padding-bottom:calc(var(--rbase) + var(--plh,0px) + 22px)}
-  body.q-reading .qhead{margin:0 calc(0px - env(safe-area-inset-right)) 0 calc(0px - env(safe-area-inset-left));padding-top:env(safe-area-inset-top);background:#3c4d93;z-index:36}
+  body.q-reading .qhead{margin:0 calc(0px - env(safe-area-inset-right)) 0 calc(0px - env(safe-area-inset-left));z-index:36}
   body.q-reading .qh-band{height:var(--rh);padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));border-width:2px;box-shadow:0 2px 8px #101d4d18}
   body.q-reading .qh-band:before,body.q-reading .qh-band:after{width:clamp(70px,19vw,104px);bottom:-2px;height:calc(var(--rh) - 4px)}
   body.q-reading .qh-cart{flex:0 1 clamp(160px,49vw,240px);height:calc(var(--rh) - 14px);background:linear-gradient(180deg,#fff,#f6f7fc);border:1px solid #8895bf;outline:1px solid #c9cfe4;outline-offset:-4px;line-height:1.16;gap:1px;color:#1d2854;font-family:RBNaskh,serif}
@@ -1335,6 +1332,90 @@ body.q-reading #readPanel .choices button:not(.on):hover{color:var(--rblue)}
  #locSheet .lsstatus,#locSheet .lsnotice{margin-bottom:5px}
  #locSheet .lsitem{min-height:55px;padding:7px 5px}
 }
+</style>
+<style>
+/* A single compact header. iOS owns the status row. In an overlaid WebView,
+   extend the header backdrop through the cutout but keep tap targets clear. */
+@media screen {
+ body.q-reading {
+   --read-paper:var(--reader-paper);--rbg:var(--reader-paper);
+   --rnav:var(--reader-muted);--rdiv:var(--reader-rule);--rmark:var(--reader-wash);
+   --rblue:var(--reader-accent);--rh:56px;
+   background:var(--reader-paper);color:var(--reader-ink);
+ }
+ body.q-reading.qh-on #v-quran {
+   --mq-ink:var(--reader-ink);--mq-frame:var(--rdiv);--mq-frame2:var(--reader-edge);
+   --mq-hl:var(--reader-selected);--mq-sel:var(--reader-selected);--mq-sel-edge:var(--reader-edge);
+   --mq-navy:var(--reader-accent);--mq-word:var(--reader-wash);
+ }
+ body.q-reading #qHead{padding:0;background:transparent;box-shadow:none}
+ body.q-reading #readerHead .qh-band{
+   --qh-navy:var(--reader-deep);
+   height:calc(var(--rh) + env(safe-area-inset-top,0px));
+   padding-top:env(safe-area-inset-top,0px);
+   background:radial-gradient(ellipse at 50% 100%,#ffffff0c,transparent 72%),
+     linear-gradient(100deg,var(--reader-deep),var(--reader-solid) 48%,var(--reader-deep));
+   border:0;box-shadow:0 1px 5px #0002;
+ }
+ body.q-reading .qh-band::before,body.q-reading .qh-band::after{display:none}
+ body.q-reading .qh-band .qh-btn,body.q-reading #player .pb{
+   color:#fff;background:#ffffff12;border:1px solid #ffffff40;box-shadow:none;
+ }
+ body.q-reading .qh-band .qh-cart{
+   height:calc(var(--rh) - 8px);background:transparent;border:0;outline:0;color:white;
+   box-shadow:none;padding:0 6px;gap:1px;border-radius:12px;
+ }
+ body.q-reading .qh-cart::before,body.q-reading .qh-cart::after{
+   content:'';position:absolute;top:52%;height:1px;width:clamp(14px,7vw,44px);
+   background:linear-gradient(90deg,transparent,#ffffff80);pointer-events:none;
+ }
+ body.q-reading .qh-cart::before{right:100%}
+ body.q-reading .qh-cart::after{left:100%;transform:rotate(180deg)}
+ body.q-reading .qh-band .qh-cart small{font-size:12px;opacity:.83}
+ body.q-reading .qh-band .qh-cart b{font-size:22px}
+ body.q-reading #qhGo:focus-visible{outline:2px solid var(--gold2)}
+ body.q-reading .qh-band button:active, body.q-reading #player .pb:active{background:#ffffff26}
+ body.q-reading #qBody .mushaf .amark{
+   color:var(--reader-accent);
+   background:linear-gradient(currentColor,currentColor) center 1px/42% 2.5px no-repeat,
+    linear-gradient(currentColor,currentColor) center calc(100% - 1px)/42% 2.5px no-repeat;
+ }
+ body.q-reading #qBody .mushaf .amark::before{border-color:var(--reader-accent)}
+ body.q-reading #qBody .mushaf .amark::after{border-color:var(--reader-edge)}
+ body.q-reading.plain-num #qBody .mushaf .amark{background:none;border-color:var(--reader-edge)}
+ body.q-reading #qBody .ayah.cur,body.q-reading #qBody .ma.cur .amark{background-color:var(--reader-selected)}
+ body.q-reading #asFab,body.q-reading #readPanel .btn.pri,
+ body.q-reading #readPanel .choices button.on,body.q-reading #readPanel .pref-toggle input:checked + span{
+   background:var(--reader-solid);color:white;border-color:var(--reader-solid)
+ }
+ body.q-reading #asFab[aria-pressed=true]{background:var(--reader-deep)}
+ body.q-reading #player{background:linear-gradient(110deg,var(--reader-solid),var(--reader-deep));color:white}
+ body.q-reading #player #plProg{background:#fff}
+ body.q-reading #player .pb.main{background:#fff;color:var(--reader-deep);border-color:#fff}
+ body.q-reading #player #plSub{color:#ffffffd9}
+ body.q-reading #readPanel .fields input{accent-color:var(--reader-accent)}
+ body.q-reading .box:has(#readPanel),body.q-reading #readPanel .ra{
+   --paper:var(--reader-paper);--paper2:var(--rmark);--line:var(--rdiv);
+   --ink:var(--reader-ink);--ink2:var(--rnav);color:var(--ink);background:var(--paper)
+ }
+ body.q-reading #readPanel .choices button:not(.on):hover{color:var(--reader-accent)}
+ body.q-reading #readPanel [data-choice=appearance]{min-width:0}
+ body.q-reading #readPanel .choice-row:has([data-choice=appearance]) .choices{flex:1 1 235px}
+ body.q-reading #qGo{background:var(--reader-paper);color:var(--reader-ink)}
+ body.q-reading #qGo :is(.qgo-back,.qgo-mic,.qgo-row.cur,.qw .qi.sel){color:var(--reader-accent)}
+ body.q-reading #qGo :is(.qgo-seg,.qgo-mic,.qgo-band,.qgo-row .no){background:var(--reader-wash)}
+ body.q-reading #qGo :is(.qgo-fields,.qgo-fields>div,.qgo-row){border-color:var(--reader-rule)}
+ body.q-reading #qGo :is(.qgo-fields,.qgo-row,.qgo-wheels,.qgo-seg button.on){background:var(--reader-panel)}
+ body.q-reading #qGo :is(.qgo-seg button,.qgo-fields input,.qgo-row){color:var(--reader-ink)}
+ body.q-reading #qGo :is(.qgo-row .pg,.qgo-row .nm small,.qw .qi:not(.sel),.qgo-fields>div){color:var(--reader-muted)}
+ body.q-reading #qGo :is(.qgo-goto,.qgo-mic.on){color:#fff;background:var(--reader-solid);border-color:var(--reader-solid)}
+ body.q-reading #qGo .qgo-row.cur{border-color:var(--reader-accent)}
+}
+@media screen and (max-height:515px) and (orientation:landscape){
+ body.q-reading{--rh:48px}
+ body.q-reading .qh-band .qh-cart{gap:12px}
+}
+@media screen and (max-width:374px){body.q-reading .qh-cart::before,body.q-reading .qh-cart::after{display:none}}
 </style>
 </head>
 <body>
@@ -1807,6 +1888,7 @@ const DEF = {
 const S = (() => {
   const s = LS.get('settings', {});
   const o = Object.assign({}, DEF, s);
+  if (!s.theme && s.themeAuto == null) o.themeAuto = true;
   ['tr', 'show', 'adj', 'latShow'].forEach(k => o[k] = Object.assign({}, DEF[k], s[k] || {}));
   if (!o.latAr2) { o.latAr = true; o.latAr2 = 1; }   /* Arabic under the Latin text is on for everyone once */
   if (s.tr && s.tr.sa === 'ara-tabari') { o.show.tb = true; o.show.sa = false; }   /* build 231500 kept both tafsirs under one switch */
@@ -1834,6 +1916,57 @@ function appPalette(id) {
   return P[k] || null;
 }
 function mixHex(a, b, t) { const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)); const x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); }
+// Use the window's accent, including the illustrated boards without an app palette.
+function readerPalette(id, mode, pal = appPalette(id)) {
+  const accents = {
+    green:'#155a41', 'd-sunpath':'#995418', 'd-bauhaus':'#b13625',
+    'd-almanac':'#8a1c1c', 'd-departures':'#886708', 'd-astrolabe':'#1a646e',
+    'd-hills':'#3d6956', 'd-retro':'#a44429', 'd-aurora':'#34618b',
+    'd-pure':'#50585a', 'd-ink':'#704930'
+  };
+  const base = pal?.g7 || accents[id] || accents.green;
+  const night = mode==='dark', sepia = mode==='sepia';
+  const tone = mixHex(base, '#101518', .28);
+  const paper = night ? mixHex(base, '#0b0d10', .81)
+    : sepia ? mixHex('#f8eed8',base,.035) : mixHex('#ffffff',base,.046);
+  const accent = night ? mixHex(base,'#ffffff',.65) : tone;
+  const solid = night ? mixHex(base,'#101518',.22) : tone;
+  return {
+    paper, accent, solid,
+    deep: mixHex(tone,'#080b0f',night ? .60 : .25),
+    ink: night ? mixHex('#fffaf0',base,.06) : mixHex('#101216',base,.13),
+    muted: mixHex(paper, night ? '#fcfcfa' : '#0c1115',night ? .73 : .67),
+    rule: mixHex(paper,accent,night ? .32 : .24),
+    edge: mixHex(paper,accent,.53),
+    wash: mixHex(paper,accent,night ? .13 : .085),
+    selected: mixHex(paper,accent,night ? .22 : .17),
+    panel: mixHex(paper,'#ffffff',night ? .04 : .5)
+  };
+}
+const phoneAppearance = matchMedia('(prefers-color-scheme: dark)');
+function chosenAppearance() { return S.themeAuto ? 'auto' : S.theme; }
+function setAppearance(choice) {
+  if (!['auto','light','sepia','dark'].includes(choice)) return;
+  S.themeAuto = choice === 'auto';
+  S.theme = S.themeAuto ? (phoneAppearance.matches ? 'dark' : 'light') : choice;
+  applyLook(); save();
+  if (curView==='home') hbApply();
+  for (const b of $$('#dTheme [data-t],#readPanel [data-choice="appearance"]')) {
+    const selected=(b.dataset.t || b.dataset.value)===choice;
+    b.classList.toggle('on',selected); b.setAttribute('aria-pressed',String(selected));
+  }
+}
+function syncPhoneAppearance() {
+  if (S.themeAuto && S.theme !== (phoneAppearance.matches ? 'dark' : 'light')) setAppearance('auto');
+}
+phoneAppearance.addEventListener?.('change',syncPhoneAppearance);
+document.addEventListener('visibilitychange',()=>{ if (!document.hidden) syncPhoneAppearance(); });
+function readerChrome() {
+  const r = document.documentElement.style;
+  const active = document.body.classList.contains('q-reading');
+  const m = document.querySelector('meta[name=theme-color]');
+  if (m) m.content = r.getPropertyValue(active ? '--reader-paper' : '--window-colour');
+}
 function applyAppColours() {
   const r = document.documentElement.style, pal = appPalette(S.rbTheme);
   const ACC = ['g9', 'g8', 'g7', 'g6', 'gold', 'gold2'], LIGHT = ['g1', 'bg', 'paper', 'paper2', 'line', 'goldbg'];
@@ -1846,9 +1979,14 @@ function applyAppColours() {
       Object.entries(D).forEach(([k, v]) => r.setProperty('--' + k, v));
     }
   }
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', (pal && pal.g9) || '#0b3527');
+  const tones = readerPalette(S.rbTheme, S.theme, pal);
+  for (const [key,value] of Object.entries(tones)) r.setProperty('--reader-'+key, value);
+  r.setProperty('--window-colour', pal?.g9 || '#0b3527');
+  r.colorScheme = S.theme==='dark' ? 'dark' : 'light';
+  readerChrome();
 }
 function applyLook() {
+  if (S.themeAuto) S.theme = phoneAppearance.matches ? 'dark' : 'light';
   document.documentElement.dataset.theme = S.theme;
   applyAppColours();
   try { if (/^c-(stone|illum|damask)$/.test(S.rbTheme || '')) rbRefresh(); } catch (e) {}
@@ -2685,7 +2823,7 @@ function openDrawer() {
   const d = $('#drawer'), sw = (k, on, extra = '') => `<label class="switch"><input type="checkbox" data-k="${k}" ${on ? 'checked' : ''} ${extra}><span></span></label>`;
   d.innerHTML = `<header><b>Reading settings</b><button class="btn icon ghost" id="dClose">${icon('x')}</button></header><div class="body">
   <div class="grp"><label class="f">Language · اللغة</label>${langSwitch()}</div>
-  <div class="grp"><label class="f">Theme</label><div class="seg" id="dTheme">${['light', 'sepia', 'dark'].map(t => `<button data-t="${t}" class="${S.theme === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div>
+  <div class="grp"><label class="f">Theme</label><div class="seg" id="dTheme">${['auto', 'light', 'sepia', 'dark'].map(t => `<button data-t="${t}" aria-pressed="${chosenAppearance()===t}" class="${chosenAppearance() === t ? 'on' : ''}">${t[0].toUpperCase() + t.slice(1)}</button>`).join('')}</div></div>
   <div class="grp"><label class="f">Arabic font</label><select data-k="font">
     ${[['UthmanicHafs', 'KFGQPC Uthmanic Hafs (Madinah Mushaf)'], ['Amiri Quran', 'Amiri Quran'], ['Scheherazade New', 'Scheherazade New'], ['Noto Naskh Arabic', 'Noto Naskh Arabic']].map(([v, l]) => `<option value="${v}" ${S.font === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
     <div class="ar" style="font-size:28px;text-align:center;margin-top:10px;line-height:2" id="fontPrev">ٱلْحَمْدُ لِلَّهِ رَبِّ ٱلْعَٰلَمِينَ</div></div>
@@ -2740,7 +2878,7 @@ function openDrawer() {
   $('#dClose').onclick = close; $('#scrim').onclick = close;
   const rerender = () => { keepPlace(); R.rendered = null; if (curView === 'quran') RENDER.quran(); };
   $('#dTjKey').onclick = () => tjKey();
-  $('#dTheme').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.theme = b.dataset.t; save(); applyLook(); $$('#dTheme button').forEach(x => x.classList.toggle('on', x === b)); };
+  $('#dTheme').onclick = e => { const b = e.target.closest('button'); if (!b) return; setAppearance(b.dataset.t); };
   d.oninput = e => {
     const k = e.target.dataset.k;
     if (QRead.active && (k === 'qsize' || k === 'lineH')) { QRead.change(k, +e.target.value); return; }
@@ -3921,7 +4059,9 @@ function stopLocation() {
   if (GEO.watch != null) navigator.geolocation.clearWatch(GEO.watch);
   GEO.watch = null;
   clearTimeout(GEO.retry);
-  GEO.retry = null;
+  clearTimeout(GEO.recover);
+  GEO.detach?.();
+  GEO.detach = GEO.recover = GEO.retry = null;
 }
 function locationError(err) {
   const denied = err.code === 1;
@@ -3967,28 +4107,81 @@ function refreshLocation(manual = false, after, fail, recheck = false) {
   GEO.warned = false;
   const ready = loadPT().catch(() => null);
   const options = { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
-  // The saved mode records intent. Only a browser grant lets a background
-  // check run without showing a permission dialog. Recheck before retries too.
+  // Treat the saved preference and the browser's grant independently.
+  // Permission changes can arrive while the reader is already on screen.
+  async function monitorPermission() {
+    if (!current() || !['live','always'].includes(mode)) return;
+    let status;
+    try { status = await navigator.permissions.query({ name:'geolocation' }); } catch { return; }
+    if (!current()) return;
+    if (status?.addEventListener) {
+      GEO.detach?.();
+      const changed = () => {
+        if (!current()) return;
+        refreshLocation();
+      };
+      status.addEventListener('change', changed);
+      GEO.detach = () => status.removeEventListener('change', changed);
+    }
+    return status?.state;
+  }
   async function mayLocateSilently(showStatus) {
-    let state;
-    try { state = (await navigator.permissions.query({ name: 'geolocation' })).state; } catch {}
+    const state = await monitorPermission();
     if (!current()) return false;
     if (state === 'granted') return true;
+    if (showStatus && state !== 'denied') armRecovery(60000);
     if (showStatus) drawGeoStatus(state === 'denied' ? 'Location access blocked' : 'Tap to refresh');
     return false;
   }
-  async function follow() {
-    if (!current() || mode !== 'live' || GEO.watch != null) return;
-    if (!(await mayLocateSilently(false)) || !current() || GEO.watch != null) return;
-    GEO.watch = geo.watchPosition(p => {
+  // A suspended watch may never send another event. Renew a stale one only
+  // when visible and already allowed. Never discard an unqueryable live watch.
+  function armRecovery(ms = 180000) {
+    if (!current() || mode !== 'live') return;
+    clearTimeout(GEO.recover);
+    GEO.recover = setTimeout(async () => {
+      const timer = GEO.recover;
       if (!current()) return;
+      const granted = await mayLocateSilently(false);
+      if (!current() || timer !== GEO.recover) return;
+      if (granted) refreshLocation();
+      else armRecovery();
+    }, ms);
+  }
+  async function follow(explicit = false) {
+    if (!current() || mode !== 'live' || GEO.watch != null) return;
+    if (!explicit && !(await mayLocateSilently(false))) return;
+    if (!current() || GEO.watch != null) return;
+    if (!geo.watchPosition) { armRecovery(); return; }
+    let first = explicit, revoked = false;
+    GEO.watch = geo.watchPosition(async p => {
+      if (revoked || !current()) return;
+      if (first) await ready;
+      if (revoked || !current()) return;
       GEO.warned = false;
       drawGeoStatus('Location checked', Date.now());
-      locMoved(p.coords.latitude, p.coords.longitude);
+      const {latitude,longitude} = p.coords;
+      if (first) {
+        first = false;
+        applyGeo(latitude,longitude,false);
+        after?.();
+        monitorPermission();
+      } else locMoved(latitude,longitude);
+      armRecovery();
     }, err => {
       if (!current()) return;
-      if (err.code === 1) { stopLocation(); locationError(err); }
-    }, { enableHighAccuracy: false, maximumAge: 0, timeout: 30000 });
+      if (err.code === 1) {
+        revoked = true;
+        if (GEO.watch != null) geo.clearWatch(GEO.watch);
+        GEO.watch = null;
+        clearTimeout(GEO.recover); GEO.recover = null;
+        locationError(err); fail?.();
+        monitorPermission();
+        return;
+      }
+      if (first) { locationError(err); fail?.(); }
+      armRecovery(30000);
+    }, { enableHighAccuracy: false, maximumAge:0, timeout:30000 });
+    armRecovery();
   }
   async function request(retry) {
     // Keep the explicit tap synchronous so the browser can use its activation.
@@ -4000,6 +4193,7 @@ function refreshLocation(manual = false, after, fail, recheck = false) {
       if (!current()) return;
       const { latitude, longitude } = p.coords;
       drawGeoStatus('Location checked', Date.now());
+      if (mode === 'live') armRecovery();
       if (manual) {
         const changed = applyGeo(latitude, longitude, recheck);
         if (changed && after) after();
@@ -4013,10 +4207,16 @@ function refreshLocation(manual = false, after, fail, recheck = false) {
       }
       locationError(err);
       if (fail) fail();
-      if (err.code !== 1) ready.then(follow);
+      if (err.code !== 1) ready.then(() => follow());
+      else monitorPermission();
     }, { ...options, enableHighAccuracy: !retry });
   }
-  request(false);
+  // Start a single watch directly from an explicit Always tap. This also
+  // works on browsers that cannot report a permission state after a fix.
+  if (manual && !recheck && mode === 'live' && geo.watchPosition) {
+    drawGeoStatus('Finding your location…');
+    follow(true);
+  } else request(false);
 }
 function syncLocationVisibility(event) {
   const visible = event?.type !== 'pagehide' && document.visibilityState === 'visible';
@@ -4975,7 +5175,7 @@ function buildShell() {
   renderBottom();
   $('#bottom').onclick = e => { if (e.target.closest('#bottomEdit')) openBottomEditor(); };
   $$('.logoSlot').forEach(s => s.innerHTML = LOGO);
-  $$('[data-theme-btn]').forEach(b => { b.innerHTML = icon('theme'); b.onclick = () => { S.theme = { light: 'sepia', sepia: 'dark', dark: 'light' }[S.theme]; save(); applyLook(); }; });
+  $$('[data-theme-btn]').forEach(b => { b.innerHTML = icon('theme'); b.onclick = () => { setAppearance({ light: 'sepia', sepia: 'dark', dark: 'light' }[S.theme]); }; });
 }
 function migrateLoc() {
   if (!S.loc || S.loc.fid || S.loc.calcOnly) return;
@@ -7624,7 +7824,7 @@ const QRead = (() => {
     if (active === on) return;
     active = on; menus = !S.readerFocus;
     document.body.classList.toggle('read-focus',on && !menus); anchor = null;
-    document.body.classList.toggle('q-reading', on);
+    document.body.classList.toggle('q-reading', on); readerChrome();
     if (on) {
       mode = orientation(); width = innerWidth; values = read(); apply();
       $('#qBody').tabIndex = 0;
@@ -7651,6 +7851,7 @@ const QRead = (() => {
       '<input id="read-' + k + '" type="range" data-read-field="' + k + '" min="' + lo + '" max="' + hi + '" step="' + step + '"></label>').join('');
     openModal(`<div id="readPanel" role="dialog" aria-labelledby="readTitle">
       <header><strong id="readTitle">${esc(label('Reading settings','إعدادات القراءة'))}</strong><small id="readMode"></small></header>
+      ${choiceGroup('Theme','appearance',[['auto','Auto'],['light','Light'],['sepia','Sepia'],['dark','Dark']],chosenAppearance())}
       ${choiceGroup('Text size','preset',[['compact','Compact'],['regular','Regular'],['large','Large']],null)}
       <div class="fields">${sliders}</div>
       <div class="pref-grid">
@@ -7686,6 +7887,8 @@ const QRead = (() => {
         if (k !== 'speed') restore();
       };
       box.onclick = e => {
+        const appearance = e.target.closest('[data-choice="appearance"]');
+        if (appearance) { setAppearance(appearance.dataset.value); return; }
         const preset = e.target.closest('[data-choice="preset"]');
         if (preset) { change('preset',preset.dataset.value); restore(); return; }
         const action = e.target.closest('[data-reader]')?.dataset.reader;

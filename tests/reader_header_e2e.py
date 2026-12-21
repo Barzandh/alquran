@@ -60,7 +60,29 @@ with sync_playwright() as p:
             return r.top>=bounds.top && r.bottom<=bounds.bottom;
           });
         }"""), f'{w} × {h} keeps the Arabic title inside the header')
+    check(pg.evaluate("""getComputedStyle(document.querySelector('#qHead')).paddingTop==='0px' &&
+          document.querySelector('#qHead').offsetHeight<=56"""), 'compact header without an extra status strip')
     pg.click('#qhSet')
+    def appearance(mode):
+        pg.click('[data-choice="appearance"][data-value="'+mode+'"]')
+        pg.wait_for_selector('[data-choice="appearance"][data-value="'+mode+'"][aria-pressed="true"]')
+    def paper():
+        return pg.evaluate("getComputedStyle(document.querySelector('#qBody .mushaf')).backgroundColor")
+    appearance('dark')
+    night = paper()
+    pg.evaluate("S.rbTheme='c-burgundy';applyAppColours()")
+    check(pg.evaluate("document.documentElement.dataset.theme==='dark'") and night != paper(),
+          'dark Quran paper follows the app accent')
+    pg.emulate_media(color_scheme='light')
+    appearance('auto')
+    pg.wait_for_function("document.documentElement.dataset.theme==='light'")
+    day = paper()
+    pg.emulate_media(color_scheme='dark')
+    pg.wait_for_function("document.documentElement.dataset.theme==='dark'")
+    check(day != paper() and pg.evaluate("LS.get('settings',{}).themeAuto"), 'Auto follows phone appearance and stays selected')
+    appearance('light')
+    check(day == paper() and pg.evaluate("!S.themeAuto"), 'manual light overrides a dark phone setting')
+    pg.evaluate("S.rbTheme='green';applyAppColours()")
     pg.locator('label:has([data-pref="showFind"])').click()
     pg.click('[data-reader=done]')
     check(pg.is_visible('#rfQuery'), 'reader search can still be enabled deliberately')
