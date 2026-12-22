@@ -65,10 +65,11 @@ with sync_playwright() as p:
     for w,h in [(440,956),(844,390),(390,844)]:
         turn(w,h)
         check(pg.evaluate("""() => {
-          const nav=document.querySelector('#bottom'), tabs=nav.querySelectorAll('a,.bedit');
+          const nav=document.querySelector('#bottom'), tabs=nav.querySelectorAll('a');
           const inset=parseFloat(getComputedStyle(nav).paddingBottom);
           return inset===12 && nav.getBoundingClientRect().bottom===innerHeight &&
-            tabs.length===7 && Array.from(tabs).every(el=>el.getBoundingClientRect().bottom<=innerHeight-12) &&
+            tabs.length===6 && tabs[5].dataset.v==='settings' && !nav.querySelector('#bottomEdit') &&
+            Array.from(tabs).every(el=>el.getBoundingClientRect().bottom<=innerHeight-12) &&
             document.querySelector('#asFab').getBoundingClientRect().bottom<=nav.getBoundingClientRect().top;
         }"""), f'{w} × {h} has compact bottom spacing and accessible tabs')
         check(pg.evaluate("""() => {
