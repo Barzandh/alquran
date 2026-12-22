@@ -21,8 +21,8 @@ with sync_playwright() as p:
     c.add_init_script("localStorage.setItem('nur.settings', JSON.stringify({lang:'en',locMode:'manual',loc:{name:'Dibis',lat:35.65,lng:44.06,tz:'Asia/Baghdad'}}))")
     pg = c.new_page(); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
     pg.goto(URL + '#home'); pg.wait_for_timeout(1200)
-    default_tabs = ['home','quran','prayer','azkar','tasbih','settings']
-    check(pg.evaluate(TABS) == default_tabs, 'new bar includes Tasbih')
+    default_tabs = ['home','quran','prayer','qibla','azkar','tasbih','settings']
+    check(pg.evaluate(TABS) == default_tabs, 'seven tabs include Qibla beside Prayer')
 
     check(pg.locator('#bottom button, [data-theme-btn], #v-home .rb-bar, #v-home #offBadge').count() == 0,
           'Home and navigation have no standalone edit, appearance or offline controls')
@@ -64,19 +64,25 @@ with sync_playwright() as p:
     pg.click('#bottomEdit'); pg.wait_for_timeout(300)
     check(pg.evaluate("document.querySelector('#modal').classList.contains('on')"), 'Edit opens the editor')
     pg.click('.bed-row[data-k="prayer"] [data-tg]'); pg.wait_for_timeout(200)
-    check(pg.evaluate(TABS) == ['home','quran','azkar','tasbih','settings'], 'turning Prayer off removes it from the bar')
+    check(pg.evaluate(TABS) == ['home','quran','qibla','azkar','tasbih','settings'], 'turning Prayer off removes it from the bar')
     pg.click('.bed-row[data-k="search"] [data-tg]'); pg.wait_for_timeout(200)
-    check(pg.evaluate(TABS) == ['home','quran','search','azkar','tasbih','settings'], 'turning Search on adds it')
+    check(pg.evaluate(TABS) == ['home','quran','search','qibla','azkar','tasbih','settings'], 'turning Search on adds it')
     pg.click('.bed-row[data-k="search"] [data-mv="-1"]'); pg.wait_for_timeout(200)
     # Latin is hidden. Move Search past it and then past the visible Quran tab.
     pg.click('.bed-row[data-k="search"] [data-mv="-1"]'); pg.wait_for_timeout(200)
     check(pg.evaluate(TABS)[1:3] == ['search','quran'], 'moving Search up reorders the bar')
-    pg.click('.bed-row[data-k="qibla"] [data-tg]'); pg.wait_for_timeout(200)
-    check(pg.evaluate(TABS) == ['home','search','quran','azkar','tasbih','settings'], 'bar never shows more than 6 tabs')
+    pg.click('.bed-row[data-k="latin"] [data-tg]'); pg.wait_for_timeout(200)
+    check(pg.evaluate(TABS) == ['home','search','quran','qibla','azkar','tasbih','settings'], 'bar never shows more than 7 tabs')
     check(pg.evaluate("document.querySelector('.bed-row[data-k=\"settings\"] [data-tg]').disabled"), 'Settings cannot be turned off')
+    pg.click('.bed-row[data-k="qibla"] [data-tg]')
+    pg.evaluate("renderBottom()")
+    check('qibla' not in pg.evaluate(TABS), 'Qibla can still be hidden after upgrading')
     pg.click('#bedReset'); pg.wait_for_timeout(200)
     check(pg.evaluate(TABS) == default_tabs, 'Reset restores the default bar')
     pg.click('[data-close]'); pg.wait_for_timeout(200)
+    pg.click('#bottom a[data-v=qibla]')
+    check(pg.is_visible('#v-qibla') and pg.is_visible('#bottom .on[data-v=qibla]'),
+          'Qibla opens directly from the tab bar')
     pg.click('#bottom a[data-v="azkar"]'); pg.wait_for_timeout(500)
     check(pg.evaluate("curView") == 'azkar', 'tabs still navigate')
     pg.click('#bottom a[data-v="tasbih"]')
@@ -88,7 +94,7 @@ with sync_playwright() as p:
         LS.set('bottomCfg', {order:old, on:old});
         renderBottom();
     }''')
-    check(pg.evaluate(TABS) == ['quran','settings','prayer','home'], 'custom tab order survives upgrades')
+    check(pg.evaluate(TABS) == ['quran','settings','prayer','qibla','home'], 'custom tab order survives upgrades')
     pg.click('#bottom a[data-v=settings]')
     pg.select_option('#v-settings .langsel', 'ar')
     pg.wait_for_selector('html[dir=rtl] #v-settings.on')

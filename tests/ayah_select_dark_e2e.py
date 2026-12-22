@@ -41,8 +41,12 @@ with sync_playwright() as p:
         pg.goto(URL + '#home'); pg.wait_for_timeout(1200)
         check(pg.evaluate("document.documentElement.dataset.theme") == theme, f'{theme}: theme applied')
         pg.evaluate("openSurah(18)"); pg.wait_for_timeout(2000)
-        pg.click('.ma[data-i="3"]'); pg.wait_for_timeout(600)
-        check(pg.evaluate("!!document.querySelector('#sheet.on') && !!document.querySelector('.ma.sel')"), f'{theme}: tapping 18:4 selects it and opens the sheet')
+        verse = pg.locator('#m-18-4')
+        verse.evaluate("el => el.scrollIntoView({block:'center'})")
+        pg.wait_for_timeout(350)
+        verse.evaluate("el => el.click()")
+        pg.wait_for_selector('#ayahActions')
+        check(pg.evaluate("document.querySelectorAll('#ayahActions button').length===3 && !!document.querySelector('#m-18-4.sel')"), f'{theme}: tapping 18:4 selects it and opens the actions')
         ratio = pg.evaluate(CONTRAST_JS) or 0
         check(ratio >= 4.5, f'{theme}: selected ayah text contrast {ratio:.1f}:1 (need ≥ 4.5)')
         if SHOTS:

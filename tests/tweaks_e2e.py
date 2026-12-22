@@ -185,7 +185,8 @@ with sync_playwright() as p:
     check(pg.evaluate("S.loc.fid===77340 && S.locMode==='off' && officialOn()") and pg.locator('.ptimes .pt').count()==6,
           'selecting a city switches to its timetable')
     pg.evaluate("openSurah(67)")
-    pg.locator('#m-67-1').evaluate("el => el.click()")
+    pg.wait_for_selector('#m-67-1')
+    pg.click('#qhSet')
     pg.locator('#read-speed').fill('26')
     pg.click('[data-choice=preset][data-value=large]')
     check(pg.evaluate("S.readerLayouts.portrait.qsize===44 && S.readerLayouts.portrait.speed===26"),'reader preset preserves scroll speed')

@@ -23,8 +23,11 @@ with sync_playwright() as p:
     check(pg.evaluate("document.querySelector('#qHead').hidden"), 'header hidden outside the reader')
     pg.evaluate("openSurah(67)"); pg.wait_for_timeout(2000)
     # Quick search is optional. The title and both sets of controls stay visible.
-    def tap_text():
-        pg.locator('#m-67-1').evaluate("el => el.click()")
+    def reading_settings():
+        if pg.is_visible('#qhSet'):
+            pg.click('#qhSet')
+        else:
+            pg.locator('#qBody').evaluate("el => el.click()")  # Tap the margin in focus mode.
         pg.wait_for_selector('#readPanel')
     def change(field, value):
         pg.locator('#read-' + field).fill(str(value))
@@ -68,7 +71,7 @@ with sync_playwright() as p:
           const nav=document.querySelector('#bottom'), tabs=nav.querySelectorAll('a');
           const inset=parseFloat(getComputedStyle(nav).paddingBottom);
           return inset===12 && nav.getBoundingClientRect().bottom===innerHeight &&
-            tabs.length===6 && tabs[5].dataset.v==='settings' && !nav.querySelector('#bottomEdit') &&
+            tabs.length===7 && tabs[3].dataset.v==='qibla' && tabs[6].dataset.v==='settings' && !nav.querySelector('#bottomEdit') &&
             Array.from(tabs).every(el=>el.getBoundingClientRect().bottom<=innerHeight-12) &&
             document.querySelector('#asFab').getBoundingClientRect().bottom<=nav.getBoundingClientRect().top;
         }"""), f'{w} × {h} has compact bottom spacing and accessible tabs')
@@ -145,7 +148,7 @@ with sync_playwright() as p:
     pg.click('#asFab')
     check(pg.evaluate('!AS.on') and not pg.is_visible('#asBar'), 'start / pause stays compact')
     pg.evaluate('window.scrollTo(0,0)')
-    tap_text()
+    reading_settings()
     for field, value in [('qsize',40), ('lineH',2.25), ('edge',22), ('speed',30)]:
         change(field, value)
     check(pg.evaluate("""getComputedStyle(document.querySelector('.mtext')).lineHeight === '90px' &&
@@ -157,7 +160,7 @@ with sync_playwright() as p:
     check(pg.evaluate("""(() => {const r=document.querySelector('#m-67-14').getBoundingClientRect();
         return r.top < innerHeight && r.bottom > 0})()"""), 'rotation retains reading position')
     check(pg.evaluate("document.documentElement.scrollWidth") <= 844, 'landscape has no horizontal overflow')
-    tap_text()
+    reading_settings()
     check(pg.input_value('#read-speed') == '18', 'landscape has separate preferences')
     change('speed', 42)
     turn(390,844)
@@ -169,7 +172,7 @@ with sync_playwright() as p:
     turn(390,844)
     pg.click('[data-reader=menus]')
     check(all(pg.is_hidden(x) for x in ['#qHead','#bottom','#rfQuery']), 'focus mode is optional')
-    tap_text()
+    reading_settings()
     pg.click('[data-reader=menus]')
     pg.evaluate('window.scrollTo(0,0)')
     pg.wait_for_timeout(450)
@@ -203,6 +206,39 @@ with sync_playwright() as p:
     pg.evaluate("window.__pl=[]; playAt=i=>{__pl.push(i)}; 0")  # trailing 0: evaluate would call a returned function
     pg.click('#qhPlay'); pg.wait_for_timeout(200)
     check(pg.evaluate("__pl") == [4] and not pg.evaluate("document.querySelector('#sheet').classList.contains('on')"), 'top-left play starts from the tapped ayah')
+    # Use a text fragment so the tap never lands on the verse number.
+    verse = pg.locator('#m-67-5')
+    verse.evaluate("el => el.scrollIntoView({block:'center'})")
+    pg.wait_for_timeout(350)
+    point = verse.evaluate("""el => {
+        const r = document.createRange();
+        r.selectNodeContents(el.firstChild);
+        const line = r.getClientRects()[0];
+        return [line.left + line.width / 2, line.top + line.height / 2];
+    }""")
+    pg.touchscreen.tap(*point)
+    pg.wait_for_selector('#ayahActions')
+    check(pg.eval_on_selector_all('#ayahActions button', 'els => els.map(el=>el.dataset.ayahAction)') ==
+          ['play','bookmark','remove'] and pg.is_visible('#m-67-5.sel') and pg.is_hidden('#readPanel'),
+          'tapping ayah text highlights it and shows only Play, Add bookmark and Remove bookmark')
+    check(pg.evaluate("""() => {
+        const rect = id => document.querySelector(id).getBoundingClientRect();
+        const box = rect('#ayahActions'), verse = rect('#m-67-5');
+        return box.left >= 0 && box.right <= innerWidth && box.top >= rect('#readerHead').bottom &&
+          box.bottom <= rect('#asFab').top && (box.bottom <= verse.top || box.top >= verse.bottom);
+    }"""), 'ayah controls fit between the header and auto-scroll and leave the verse clear')
+    add, remove = '[data-ayah-action=bookmark]', '[data-ayah-action=remove]'
+    count = "LS.get('bookmarks', []).filter(b => b.s === 67 && b.n === 5).length"
+    check(pg.is_enabled(add) and pg.is_disabled(remove), 'only Add is enabled for an unsaved verse')
+    pg.tap(add)
+    check(pg.evaluate(count) == 1 and pg.is_disabled(add) and pg.is_enabled(remove), 'first star adds one bookmark')
+    pg.touchscreen.tap(*point)
+    check(pg.is_hidden('#ayahActions') and pg.is_hidden('.ma.sel'), 'tapping the same ayah dismisses its controls')
+    pg.touchscreen.tap(*point)
+    pg.tap(remove)
+    check(pg.evaluate(count) == 0 and pg.is_enabled(add) and pg.is_disabled(remove), 'second star removes the saved bookmark')
+    pg.tap('[data-ayah-action=play]')
+    check(pg.evaluate("__pl") == [4,4] and pg.is_hidden('#ayahActions'), 'inline Play starts at the chosen ayah')
     check(pg.evaluate("document.documentElement.scrollWidth") <= 390, 'no sideways scrolling')
     check(not errs, 'no page errors ' + ' | '.join(errs))
     b.close()
